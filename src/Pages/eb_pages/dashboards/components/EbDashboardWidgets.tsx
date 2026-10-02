@@ -23,7 +23,9 @@ import {
     BarChart,
     Bar,
 } from 'recharts';
-import { useGetEBBillKpis, useGetEbPremisesCharge, useGetPremisesEBConsumptionChart, type IEBLog, type IEBPremisesAnalytics } from '../../../../apiList/eb_api/ebLogApi';
+import { useGetEBBillKpis, useGetEbPremisesCharge, useGetPremisesConsumptionCostComparison, useGetPremisesEBConsumptionChart, type IEBLog, type IEBPremisesAnalytics } from '../../../../apiList/eb_api/ebLogApi';
+import { useGetPremisesDropdown } from '../../../../apiList/eb_api/premisesApi';
+import SearchSelectNew from '../../../../components/ui/SearchSelectNew';
 
 // ==========================================
 // WIDGET 1: KPI Stat Card
@@ -318,8 +320,8 @@ export const EbConsumptionChart: React.FC = () => {
                                 key={p}
                                 onClick={() => setPeriod(p)}
                                 className={`px-3 py-1.5 text-[12px] font-medium rounded-md capitalize whitespace-nowrap transition-colors ${period === p
-                                        ? 'bg-action-primary text-white shadow-sm'
-                                        : 'text-text-muted hover:text-text-strong hover:bg-brand-main'
+                                    ? 'bg-action-primary text-white shadow-sm'
+                                    : 'text-text-muted hover:text-text-strong hover:bg-brand-main'
                                     }`}
                             >
                                 {p}
@@ -440,8 +442,8 @@ export const EbCostChart: React.FC = () => {
                                 key={p}
                                 onClick={() => setPeriod(p)}
                                 className={`px-3 py-1.5 text-[12px] font-medium rounded-md capitalize whitespace-nowrap transition-colors ${period === p
-                                        ? 'bg-action-primary text-white shadow-sm'
-                                        : 'text-text-muted hover:text-text-strong hover:bg-brand-main'
+                                    ? 'bg-action-primary text-white shadow-sm'
+                                    : 'text-text-muted hover:text-text-strong hover:bg-brand-main'
                                     }`}
                             >
                                 {p}
@@ -707,7 +709,7 @@ export const EbConsumptionDoughnut: React.FC<EbConsumptionDoughnutProps> = ({ da
                 ) : (
                     // Forced Vertical Layout: Chart strictly on top, Legend strictly below
                     <div className="w-full h-full flex flex-col items-center justify-start flex-1 gap-6">
-                        
+
                         {/* 1. Fixed-size Chart Container (Top) */}
                         <div className="relative w-[220px] h-[220px] sm:w-[240px] sm:h-[240px] flex-shrink-0 mt-2">
                             <ResponsiveContainer width="100%" height="100%">
@@ -747,12 +749,12 @@ export const EbConsumptionDoughnut: React.FC<EbConsumptionDoughnutProps> = ({ da
                         {/* 2. Custom Scrollable List (Below) */}
                         <div className="flex flex-col w-full flex-1 min-h-[150px] max-h-[220px] overflow-y-auto custom-scrollbar pr-2 gap-1 border-t border-ash-medium pt-4">
                             {chartData.map((item, index) => (
-                                <div 
-                                    key={index} 
+                                <div
+                                    key={index}
                                     className="flex items-center justify-between p-2.5 rounded-lg border border-transparent hover:bg-brand-surface hover:border-ash-medium transition-colors gap-3"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
-                                        <span 
+                                        <span
                                             className="w-3.5 h-3.5 rounded-full flex-shrink-0 shadow-sm"
                                             style={{ backgroundColor: item.color }}
                                         />
@@ -1014,3 +1016,740 @@ export const EBPremisesCostBarChart: React.FC<EBPremisesCostBarChartProps> = ({
         </div>
     );
 };
+
+
+
+
+//  compenot to compare what is consumed in the kw used, cost 
+
+// Vivid palette: each premises keeps one hue (cost = solid, consumption = light shade of the same hue)
+const BAR_COLORS = [
+    '#6366F1', // indigo
+    '#10B981', // emerald
+    '#F59E0B', // amber
+    '#EF4444', // red
+    '#06B6D4', // cyan
+    '#8B5CF6', // violet
+    '#EC4899', // pink
+    '#84CC16', // lime
+    '#F97316', // orange
+    '#14B8A6', // teal
+    '#3B82F6', // blue
+    '#E11D48', // rose
+];
+
+type PeriodKey = 'today' | 'week' | 'month' | 'year' | 'custom';
+
+const PERIOD_TABS: PeriodKey[] = ['today', 'week', 'month', 'year', 'custom'];
+
+const STATUS_META: Record<string, { label: string; classes: string }> = {
+    no_readings_in_period: {
+        label: 'No readings',
+        classes: 'bg-amber-50 text-amber-700 border-amber-200',
+    },
+    insufficient_readings: {
+        label: 'Only one reading',
+        classes: 'bg-sky-50 text-sky-700 border-sky-200',
+    },
+    invalid_or_meter_reset: {
+        label: 'Meter reset?',
+        classes: 'bg-red-50 text-red-700 border-red-200',
+    },
+    no_tariff: {
+        label: 'No tariff',
+        classes: 'bg-slate-100 text-slate-700 border-slate-200',
+    },
+};
+
+// ---------- helpers ----------
+const getTodayIst = (): string =>
+    new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+
+const formatINR = (value: number | null | undefined): string => {
+    if (value === null || value === undefined) return '—';
+    return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 0,
+    }).format(value);
+};
+
+const formatKwh = (value: number | null | undefined): string => {
+    if (value === null || value === undefined) return '—';
+    return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 }).format(value);
+};
+
+const formatAxisCost = (value: number): string => {
+    if (value >= 10000000) return `₹${(value / 10000000).toFixed(1)}Cr`;
+    if (value >= 100000) return `₹${(value / 100000).toFixed(1)}L`;
+    if (value >= 1000) return `₹${(value / 1000).toFixed(0)}k`;
+    return `₹${value}`;
+};
+
+const formatAxisKwh = (value: number): string => {
+    if (value >= 100000) return `${(value / 100000).toFixed(1)}L`;
+    if (value >= 1000) return `${(value / 1000).toFixed(0)}k`;
+    return `${value}`;
+};
+
+// X-axis tick: keeps the premises name HORIZONTAL, wraps it onto up to 3 lines
+const WrappedTick = ({ x, y, payload, noDataNames }: any) => {
+    const MAX_CHARS = 14;
+    const MAX_LINES = 3;
+    const words = String(payload?.value ?? '').split(' ');
+    const lines: string[] = [];
+    let current = '';
+
+    words.forEach((word) => {
+        const test = current ? `${current} ${word}` : word;
+        if (test.length > MAX_CHARS && current) {
+            lines.push(current);
+            current = word;
+        } else {
+            current = test;
+        }
+    });
+    if (current) lines.push(current);
+
+    const shown = lines.slice(0, MAX_LINES);
+    if (lines.length > MAX_LINES) {
+        const last = shown[MAX_LINES - 1] ?? '';
+        shown[MAX_LINES - 1] = `${last.slice(0, MAX_CHARS - 2)}…`;
+    }
+
+    const isNoData = !!noDataNames?.has(payload?.value);
+    const badgeY = 16 + (shown.length - 1) * 13 + 8;
+
+    return (
+        <g transform={`translate(${x},${y})`}>
+            <title>{payload?.value}</title>
+            <text textAnchor="middle" fill={isNoData ? '#9CA3AF' : '#4B5563'} fontSize={11} fontWeight={500}>
+                {shown.map((line, i) => (
+                    <tspan key={i} x={0} dy={i === 0 ? 16 : 13}>
+                        {line}
+                    </tspan>
+                ))}
+            </text>
+            {isNoData && (
+                <g transform={`translate(0, ${badgeY})`}>
+                    <rect x={-27} y={0} width={54} height={17} rx={8.5} fill="#FEF3C7" stroke="#FCD34D" />
+                    <text x={0} y={12} textAnchor="middle" fontSize={10} fontWeight={600} fill="#B45309">
+                        No data
+                    </text>
+                </g>
+            )}
+        </g>
+    );
+};
+
+
+const formatDate = (d?: string | Date | null): string =>
+    d
+        ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+        : '—';
+
+const STATUS_MESSAGES: Record<string, string> = {
+    no_readings_in_period: 'No meter readings were entered in this period.',
+    insufficient_readings: 'Only one reading exists, so usage cannot be calculated.',
+    invalid_or_meter_reset: 'The latest reading is lower than the earlier one (meter reset?).',
+    no_tariff: 'Usage is known but no tariff is assigned, so cost cannot be calculated.',
+};
+
+const ChartTooltip = ({ active, payload }: any) => {
+    if (!active || !payload?.length) return null;
+    const p = payload[0].payload;
+
+    return (
+        <div className="min-w-[200px] max-w-[260px] rounded-lg border border-ash-medium bg-white p-3 text-xs shadow-lg">
+            <div className="mb-2 flex items-center gap-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: p.color }} />
+                <p className="text-[13px] font-semibold text-text-strong">{p.premisesName}</p>
+            </div>
+
+            {!p.hasData ? (
+                <p className="text-text-muted">
+                    <span className="font-semibold text-amber-700">No data. </span>
+                    {STATUS_MESSAGES[p.status] ?? 'No data available for this period.'}
+                </p>
+            ) : (
+                <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-4">
+                        <span className="text-text-muted">Cost</span>
+                        <span className="font-semibold text-text-strong">{formatINR(p.cost)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                        <span className="text-text-muted">Consumption</span>
+                        <span className="font-semibold text-text-strong">{formatKwh(p.kwUsed)} kWh</span>
+                    </div>
+                    {p.ratePerUnit !== null && p.ratePerUnit !== undefined && (
+                        <div className="flex items-center justify-between gap-4">
+                            <span className="text-text-muted">Rate</span>
+                            <span className="font-medium text-text-strong">₹{p.ratePerUnit} / unit</span>
+                        </div>
+                    )}
+                    <div className="mt-1 space-y-1 border-t border-ash-medium pt-1.5">
+                        <div className="flex items-center justify-between gap-4">
+                            <span className="text-text-muted">Readings</span>
+                            <span className="font-medium text-text-strong">
+                                {formatKwh(p.startReading)} → {formatKwh(p.endReading)}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                            <span className="text-text-muted">Between</span>
+                            <span className="font-medium text-text-strong">
+                                {formatDate(p.readingStartDate)} – {formatDate(p.readingEndDate)}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+
+const inputClasses =
+    'px-2 py-1.5 rounded-md border border-ash-medium bg-brand-surface text-[12px] text-text-strong focus:border-primary-soft focus:outline-none';
+
+export default function EbPremisesComparison() {
+    const { organizationId } = useParams<{ organizationId: string }>();
+
+    const today = getTodayIst();
+    const currentYear = parseInt(today.slice(0, 4), 10);
+
+    // ---------- filter state ----------
+    const [selectedPremises, setSelectedPremises] = useState<string[]>([]);
+    const [period, setPeriod] = useState<PeriodKey>('month');
+    const [weekDate, setWeekDate] = useState<string>(today);
+    const [monthValue, setMonthValue] = useState<string>(today.slice(0, 7)); // YYYY-MM
+    const [yearValue, setYearValue] = useState<string>(String(currentYear));
+    const [customDates, setCustomDates] = useState({ fromDate: `${today.slice(0, 8)}01`, toDate: today });
+    // only valid custom ranges are applied, so a half-typed range never hits the API
+    const [appliedCustom, setAppliedCustom] = useState({ fromDate: `${today.slice(0, 8)}01`, toDate: today });
+    const [showNoData, setShowNoData] = useState(false);
+
+    const isCustomInvalid =
+        !!customDates.fromDate && !!customDates.toDate && customDates.fromDate > customDates.toDate;
+
+    const handleCustomChange = (key: 'fromDate' | 'toDate', value: string) => {
+        const next = { ...customDates, [key]: value };
+        setCustomDates(next);
+        if (next.fromDate && next.toDate && next.fromDate <= next.toDate) {
+            setAppliedCustom(next);
+        }
+    };
+
+    // ---------- premises dropdown ----------
+    const { data: premisesList = [], isLoading: isPremisesLoading } = useGetPremisesDropdown({
+        organizationId,
+        isActive: true,
+    });
+
+    const premisesNameById = useMemo(() => {
+        const map = new Map<string, string>();
+        premisesList.forEach((p) => map.set(p._id, p.premisesName));
+        return map;
+    }, [premisesList]);
+
+    // stable color per premises (based on dropdown order)
+    const colorById = useMemo(() => {
+        const map = new Map<string, string>();
+        premisesList.forEach((p, i) => map.set(p._id, BAR_COLORS[i % BAR_COLORS.length]!));
+        return map;
+    }, [premisesList]);
+
+    // ⚠️ assumes SearchSelectNew options are { value, label }
+    const premisesOptions = useMemo(
+        () =>
+            premisesList
+                .filter((p) => !selectedPremises.includes(p._id))
+                .map((p) => ({ value: p._id, label: p.premisesName })),
+        [premisesList, selectedPremises]
+    );
+
+    const handleAddPremises = (opt: unknown) => {
+        const id = String(opt ?? '');
+        if (!id) return;
+        setSelectedPremises((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    };
+
+    const handleRemovePremises = (id: string) => {
+        setSelectedPremises((prev) => prev.filter((x) => x !== id));
+    };
+
+    const handleClearAll = () => setSelectedPremises([]);
+
+    // ---------- period -> query params ----------
+    const periodParams = useMemo(() => {
+        switch (period) {
+            case 'today':
+                return { period: 'custom' as const, from: today, to: today };
+            case 'week':
+                return { period: 'week' as const, date: weekDate || today };
+            case 'month': {
+                const [y, m] = (monthValue || today.slice(0, 7)).split('-');
+                // ⚠️ if your hook types year/month as strings, remove Number()
+                return { period: 'month' as const, year: Number(y), month: Number(m) };
+            }
+            case 'year':
+                return { period: 'year' as const, year: Number(yearValue) };
+            case 'custom':
+            default:
+                return {
+                    period: 'custom' as const,
+                    from: appliedCustom.fromDate,
+                    to: appliedCustom.toDate,
+                };
+        }
+    }, [period, today, weekDate, monthValue, yearValue, appliedCustom]);
+
+    // ---------- comparison data (empty selection => backend returns ALL premises) ----------
+    const { data, isLoading, isError } = useGetPremisesConsumptionCostComparison({
+        organizationId: organizationId!,
+        ...periodParams,
+        premisesIds: selectedPremises,
+        sortBy: 'cost',
+        includeFixedCharge: true,
+    });
+
+    const allRows = data?.premises ?? [];
+
+    // ALL premises go into the chart. Premises without data just get no bars + a "No data" label.
+    const chartData = allRows.map((p, index) => ({
+        premisesId: p.premisesId,
+        premisesName: p.premisesName,
+        cost: p.cost,
+        kwUsed: p.kwUsed,
+        ratePerUnit: p.ratePerUnit,
+        status: p.status,
+        startReading: p.startReading,
+        endReading: p.endReading,
+        readingStartDate: p.readingStartDate,
+        readingEndDate: p.readingEndDate,
+        hasData: p.cost !== null,
+        color: colorById.get(p.premisesId) ?? BAR_COLORS[index % BAR_COLORS.length]!,
+    }));
+
+    const rowsWithData = chartData.filter((r) => r.hasData);
+    const noDataRows = allRows.filter((p) => p.cost === null);
+    const noDataNames = new Set(noDataRows.map((p) => p.premisesName));
+
+    const totalCost = allRows.reduce((sum, p) => sum + (p.cost ?? 0), 0);
+    const totalKwh = allRows.reduce((sum, p) => sum + (p.kwUsed ?? 0), 0);
+
+    // const noDataRows = allRows.filter((p) => p.cost === null);
+
+    // const totalCost = allRows.reduce((sum, p) => sum + (p.cost ?? 0), 0);
+    // const totalKwh = allRows.reduce((sum, p) => sum + (p.kwUsed ?? 0), 0);
+
+    // horizontal scroll on small screens so labels never get squeezed
+    const chartMinWidth = Math.max(chartData.length * 110, 360);
+
+    const yearOptions = Array.from({ length: 6 }, (_, i) => String(currentYear - i));
+
+    return (
+        <div className="w-full overflow-hidden rounded-xl border border-ash-medium bg-brand-surface shadow-sm">
+            {/* ================= INFO NOTE ================= */}
+            <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+                <i className="fas fa-info-circle mt-0.5 shrink-0"></i>
+                <p>
+                    <span className="font-semibold">Note:</span> At least <strong>two meter readings</strong> are needed for a premises
+                    to calculate consumption and cost. Premises with fewer readings are shown with a "No data" label.
+                </p>
+            </div>
+            {/* ================= HEADER ================= */}
+            <div className="flex flex-col justify-between gap-4 border-b border-ash-medium bg-brand-surface p-4 xl:flex-row xl:items-center">
+                <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                        <i className="fas fa-chart-bar text-sm text-text-main"></i>
+                        <h3 className="text-[15px] font-semibold text-text-strong">
+                            Premises Consumption &amp; Cost Comparison
+                        </h3>
+                    </div>
+                    <p className="mt-0.5 text-xs text-text-muted">
+                        {data?.period?.label ? `${data.period.label} · ` : ''}
+                        Electricity cost and units consumed per premises
+                    </p>
+                </div>
+
+                <div className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-center">
+                    {/* premises dropdown */}
+                    <div className="relative w-full lg:w-60">
+                        <SearchSelectNew
+                            options={premisesOptions}
+                            value=""
+                            onValueChange={handleAddPremises}
+                            placeholder={isPremisesLoading ? 'Loading...' : 'Add premises to compare'}
+                        />
+                        {isPremisesLoading && (
+                            <i className="fas fa-spinner fa-spin absolute right-9 top-1/2 -translate-y-1/2 text-sm text-text-muted"></i>
+                        )}
+                    </div>
+
+                    {/* period tabs */}
+                    <div className="flex w-full overflow-x-auto rounded-lg border border-ash-medium bg-brand-surface p-0.5 shadow-sm lg:w-auto">
+                        {PERIOD_TABS.map((p) => (
+                            <button
+                                key={p}
+                                type="button"
+                                onClick={() => setPeriod(p)}
+                                className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-medium capitalize transition-colors lg:flex-none ${period === p
+                                    ? 'bg-action-primary text-white shadow-sm'
+                                    : 'text-text-muted hover:bg-brand-main hover:text-text-strong'
+                                    }`}
+                            >
+                                {p}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </div>
+
+            {/* ================= SUB-TOOLBAR: period picker + selected premises ================= */}
+            <div className="flex flex-col gap-3 border-b border-ash-medium bg-brand-main/40 px-4 py-3">
+                {period !== 'today' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {period === 'week' && (
+                            <>
+                                <span className="text-xs font-medium text-text-muted">Week of</span>
+                                <input
+                                    type="date"
+                                    value={weekDate}
+                                    max={today}
+                                    onChange={(e) => setWeekDate(e.target.value)}
+                                    className={inputClasses}
+                                />
+                                <span className="text-[11px] text-text-muted">(Mon – Sun)</span>
+                            </>
+                        )}
+
+                        {period === 'month' && (
+                            <>
+                                <span className="text-xs font-medium text-text-muted">Month</span>
+                                <input
+                                    type="month"
+                                    value={monthValue}
+                                    max={today.slice(0, 7)}
+                                    onChange={(e) => e.target.value && setMonthValue(e.target.value)}
+                                    className={inputClasses}
+                                />
+                            </>
+                        )}
+
+                        {period === 'year' && (
+                            <>
+                                <span className="text-xs font-medium text-text-muted">Year</span>
+                                <select
+                                    value={yearValue}
+                                    onChange={(e) => setYearValue(e.target.value)}
+                                    className={inputClasses}
+                                >
+                                    {yearOptions.map((y) => (
+                                        <option key={y} value={y}>
+                                            {y}
+                                        </option>
+                                    ))}
+                                </select>
+                            </>
+                        )}
+
+                        {period === 'custom' && (
+                            <>
+                                <input
+                                    type="date"
+                                    value={customDates.fromDate}
+                                    max={today}
+                                    onChange={(e) => handleCustomChange('fromDate', e.target.value)}
+                                    className={inputClasses}
+                                />
+                                <span className="text-xs text-text-muted">to</span>
+                                <input
+                                    type="date"
+                                    value={customDates.toDate}
+                                    max={today}
+                                    onChange={(e) => handleCustomChange('toDate', e.target.value)}
+                                    className={inputClasses}
+                                />
+                                {isCustomInvalid && (
+                                    <span className="text-[11px] font-medium text-red-600">
+                                        “From” date must be before “To” date
+                                    </span>
+                                )}
+                            </>
+                        )}
+                    </div>
+                )}
+
+                {/* selected premises chips */}
+                <div className="flex flex-wrap items-center gap-2">
+                    {selectedPremises.length === 0 ? (
+                        <span className="text-xs text-text-muted">
+                            <i className="fas fa-layer-group mr-1.5"></i>
+                            Showing all active premises — add premises above to compare specific ones
+                        </span>
+                    ) : (
+                        <>
+                            <span className="text-xs font-medium text-text-muted">Comparing:</span>
+                            {selectedPremises.map((id) => (
+                                <span
+                                    key={id}
+                                    className="inline-flex max-w-full items-center gap-2 rounded-full border border-ash-medium bg-white py-1 pl-2.5 pr-2 text-xs text-text-strong shadow-sm"
+                                >
+                                    <span
+                                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                        style={{ backgroundColor: colorById.get(id) ?? BAR_COLORS[0] }}
+                                    />
+                                    <span className="truncate">{premisesNameById.get(id) ?? id}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemovePremises(id)}
+                                        aria-label={`Remove ${premisesNameById.get(id) ?? 'premises'}`}
+                                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-red-50 hover:text-red-600"
+                                    >
+                                        <i className="fas fa-times text-[10px]"></i>
+                                    </button>
+                                </span>
+                            ))}
+                            <button
+                                type="button"
+                                onClick={handleClearAll}
+                                className="text-xs font-medium text-text-muted underline-offset-2 hover:text-text-strong hover:underline"
+                            >
+                                Clear all
+                            </button>
+                        </>
+                    )}
+                </div>
+            </div>
+
+            {/* ================= SUMMARY TILES ================= */}
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+                <div className="flex items-center gap-3 rounded-lg border border-ash-medium bg-brand-surface p-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                        <i className="fas fa-rupee-sign text-sm"></i>
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">Total cost</p>
+                        <p className="truncate text-lg font-semibold text-text-strong">
+                            {isLoading ? '—' : formatINR(totalCost)}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-3 rounded-lg border border-ash-medium bg-brand-surface p-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                        <i className="fas fa-bolt text-sm"></i>
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">
+                            Total consumption
+                        </p>
+                        <p className="truncate text-lg font-semibold text-text-strong">
+                            {isLoading ? '—' : `${formatKwh(totalKwh)} kWh`}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-3 rounded-lg border border-ash-medium bg-brand-surface p-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                        <i className="fas fa-building text-sm"></i>
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">
+                            Premises with data
+                        </p>
+                        <p className="truncate text-lg font-semibold text-text-strong">
+                            {isLoading ? '—' : `${rowsWithData.length} of ${allRows.length}`}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {/* ================= CHART ================= */}
+            <div className="px-4 pb-2">
+                {/* legend */}
+                <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-text-muted">
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="h-3 w-3 rounded-sm bg-slate-600" />
+                        Cost (₹) — left axis, solid bar
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="h-3 w-3 rounded-sm border border-slate-600 bg-slate-600/30" />
+                        Consumption (kWh) — right axis, light bar
+                    </span>
+                </div>
+
+                <div className="w-full overflow-x-auto">
+                    <div className="h-[340px] sm:h-[400px]" style={{ minWidth: chartMinWidth }}>
+                        {isLoading ? (
+                            <div className="flex h-full items-end justify-around gap-6 px-6 pb-12 pt-6">
+                                {[70, 45, 85, 30, 60, 40].map((h, i) => (
+                                    <div key={i} className="flex h-full flex-1 items-end justify-center gap-1.5">
+                                        <div
+                                            className="w-5 animate-pulse rounded-t-md bg-ash-medium"
+                                            style={{ height: `${h}%` }}
+                                        />
+                                        <div
+                                            className="w-5 animate-pulse rounded-t-md bg-ash-medium/60"
+                                            style={{ height: `${Math.max(h - 20, 12)}%` }}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        ) : isError ? (
+                            <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+                                <i className="fas fa-exclamation-circle text-2xl text-red-400"></i>
+                                <p className="text-sm font-medium text-text-strong">Unable to load electricity data</p>
+                                <p className="text-xs text-text-muted">
+                                    Please check your filters or try again in a moment.
+                                </p>
+                            </div>
+                        ) : chartData.length === 0 ? (
+                            <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+                                <i className="fas fa-chart-bar text-2xl text-ash-medium"></i>
+                                <p className="text-sm font-medium text-text-strong">No electricity data for this period</p>
+                                <p className="text-xs text-text-muted">
+                                    Try a different period, or check that meter readings have been entered.
+                                </p>
+                            </div>
+                        ) : (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart
+                                    data={chartData}
+                                    margin={{ top: 10, right: 8, left: 0, bottom: 10 }}
+                                    barGap={3}
+                                    barCategoryGap="22%"
+                                >
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+
+                                    <XAxis
+                                        dataKey="premisesName"
+                                        interval={0}
+                                        height={72}
+                                        tickLine={false}
+                                        axisLine={{ stroke: '#D1D5DB' }}
+                                        tick={<WrappedTick noDataNames={noDataNames} />}
+                                    />
+
+                                    {/* <YAxis
+                                        yAxisId="cost"
+                                        orientation="left"
+                                        tick={{ fontSize: 11, fill: '#6B7280' }}
+                                        tickFormatter={formatAxisCost}
+                                        tickLine={false}
+                                        axisLine={false}
+                                        width={56}
+                                    />
+
+                                    <YAxis
+                                        yAxisId="kwh"
+                                        orientation="right"
+                                        tick={{ fontSize: 11, fill: '#6B7280' }}
+                                        tickFormatter={formatAxisKwh}
+                                        tickLine={false}
+                                        axisLine={false}
+                                        width={44}
+                                    /> */}
+
+                                    <YAxis
+                                        yAxisId="cost"
+                                        orientation="left"
+                                        domain={[0, (dataMax: number) => (Number.isFinite(dataMax) && dataMax > 0 ? dataMax : 100)]}
+                                        tick={{ fontSize: 11, fill: '#6B7280' }}
+                                        tickFormatter={formatAxisCost}
+                                        tickLine={false}
+                                        axisLine={false}
+                                        width={56}
+                                    />
+
+                                    <YAxis
+                                        yAxisId="kwh"
+                                        orientation="right"
+                                        domain={[0, (dataMax: number) => (Number.isFinite(dataMax) && dataMax > 0 ? dataMax : 100)]}
+                                        tick={{ fontSize: 11, fill: '#6B7280' }}
+                                        tickFormatter={formatAxisKwh}
+                                        tickLine={false}
+                                        axisLine={false}
+                                        width={44}
+                                    />
+
+                                    <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(99,102,241,0.06)' }} />
+
+                                    {/* Cost — solid */}
+                                    <Bar yAxisId="cost" dataKey="cost" radius={[6, 6, 0, 0]} maxBarSize={30}>
+                                        {chartData.map((entry) => (
+                                            <Cell key={`cost-${entry.premisesId}`} fill={entry.color} />
+                                        ))}
+                                    </Bar>
+
+                                    {/* Consumption — light shade of the same color */}
+                                    <Bar yAxisId="kwh" dataKey="kwUsed" radius={[6, 6, 0, 0]} maxBarSize={30}>
+                                        {chartData.map((entry) => (
+                                            <Cell
+                                                key={`kwh-${entry.premisesId}`}
+                                                fill={entry.color}
+                                                fillOpacity={0.3}
+                                                stroke={entry.color}
+                                                strokeWidth={1.5}
+                                            />
+                                        ))}
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* ================= NO-DATA FOOTER ================= */}
+            {!isLoading && !isError && noDataRows.length > 0 && (
+                <div className="border-t border-ash-medium bg-brand-main/40 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs text-text-muted">
+                            <i className="fas fa-info-circle text-amber-500"></i>
+                            <span>
+                                <span className="font-semibold text-text-strong">{noDataRows.length}</span>{' '}
+                                {noDataRows.length === 1 ? 'premises has' : 'premises have'} no data for this period
+                                and {noDataRows.length === 1 ? 'is' : 'are'} not shown in the chart
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setShowNoData((v) => !v)}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-ash-medium bg-brand-surface px-2.5 py-1 text-xs font-medium text-text-strong transition-colors hover:bg-brand-main"
+                        >
+                            {showNoData ? 'Hide details' : 'View details'}
+                            <i className={`fas fa-chevron-${showNoData ? 'up' : 'down'} text-[10px]`}></i>
+                        </button>
+                    </div>
+
+                    {showNoData && (
+                        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                            {noDataRows.map((p) => {
+                                const meta = STATUS_META[p.status] ?? {
+                                    label: 'No data',
+                                    classes: 'bg-slate-100 text-slate-700 border-slate-200',
+                                };
+                                return (
+                                    <div
+                                        key={p.premisesId}
+                                        className="flex items-center justify-between gap-2 rounded-lg border border-ash-medium bg-brand-surface px-3 py-2"
+                                    >
+                                        <span className="truncate text-xs font-medium text-text-strong" title={p.premisesName}>
+                                            {p.premisesName}
+                                        </span>
+                                        <span
+                                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.classes}`}
+                                        >
+                                            {meta.label}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}

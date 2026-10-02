@@ -8,7 +8,6 @@ import { Input } from '../../../components/ui/Input';
 import { Toggle } from '../../../components/ui/Toggle';
 import { useGetTariffs } from '../../../apiList/eb_api/tariffApi';
 import SearchSelectNew from '../../../components/ui/SearchSelectNew';
-// import { dateFormate } from '../../../utils/dateFormator';
 
 const PremisesSingle = () => {
     const { organizationId, id } = useParams() as { organizationId: string; id: string };

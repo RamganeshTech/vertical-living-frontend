@@ -1,10 +1,10 @@
 import React from 'react';
-import { EbAnalyticsCards, EbConsumptionChart, EbCostChart, EbRecentLogsList, EbStatCard, EbConsumptionDoughnut } from './components/EbDashboardWidgets';
+import EbPremisesComparison, { EbAnalyticsCards, EbConsumptionChart, EbCostChart, EbRecentLogsList, EbStatCard, EbConsumptionDoughnut } from './components/EbDashboardWidgets';
 import { useGetEBBillKpis, useGetEBDashboardOverview, useGetEBPremisesAnalytics } from '../../../apiList/eb_api/ebLogApi';
 import { useParams } from 'react-router-dom';
 export const EbDashboardMain: React.FC = () => {
     // const { organizationId } = useAuthData();
-        const { organizationId } = useParams() as { organizationId: string };
+    const { organizationId } = useParams() as { organizationId: string };
 
 
     // 1. Fetch Dashboard Queries
@@ -29,14 +29,14 @@ export const EbDashboardMain: React.FC = () => {
                     </div>
                 </header>
 
-                
+
                 <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
                     {/* Usage KPIs */}
                     <EbStatCard
                         title="Yday Usage"
                         value={
-                            overviewData?.totalConsumptionYesterday !== undefined 
-                                ? `${overviewData.totalConsumptionYesterday.toLocaleString()} kWh` 
+                            overviewData?.totalConsumptionYesterday !== undefined
+                                ? `${overviewData.totalConsumptionYesterday.toLocaleString()} kWh`
                                 : '0 kWh'
                         }
                         icon="fas fa-bolt"
@@ -44,7 +44,7 @@ export const EbDashboardMain: React.FC = () => {
                         isLoading={isOverviewLoading}
                         valueColor="text-text-main"
                     />
-                    
+
                     <EbStatCard
                         title="Reported"
                         value={
@@ -55,7 +55,7 @@ export const EbDashboardMain: React.FC = () => {
                         isLoading={isOverviewLoading}
                         valueColor={
                             overviewData?.premisesReportedYesterday === overviewData?.totalPremises && (overviewData?.totalPremises ?? 0) > 0
-                                ? "text-action-success" 
+                                ? "text-action-success"
                                 : "text-text-strong"
                         }
                     />
@@ -77,7 +77,7 @@ export const EbDashboardMain: React.FC = () => {
                         isLoading={isBillingLoading}
                         valueColor="text-text-main"
                     />
-                    
+
                     <EbStatCard
                         title="Daily Cost (Est)"
                         value={billingData ? `₹${billingData.estimatedDailyEBCost.toLocaleString('en-IN')}` : '₹0'}
@@ -97,25 +97,33 @@ export const EbDashboardMain: React.FC = () => {
                     />
                 </div>
 
-              <div className="w-full pt-2 grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div className="w-full pt-2 grid grid-cols-1 lg:grid-cols-3 gap-5">
                     {/* Line Chart takes up 2/3 of the space on large screens */}
                     <div className="lg:col-span-2">
                         <EbConsumptionChart />
                     </div>
-                    
+
                     {/* Doughnut Chart takes up 1/3 of the space */}
                     <div className="lg:col-span-1 h-full">
-                        <EbConsumptionDoughnut 
-                            data={analyticsData} 
-                            isLoading={isAnalyticsLoading} 
+                        <EbConsumptionDoughnut
+                            data={analyticsData}
+                            isLoading={isAnalyticsLoading}
                         />
                     </div>
                 </div>
 
+
+
+                <div className="w-full mt-5">
+                    <EbPremisesComparison />
+                </div>
                 {/* ROW 3: COST CHART (Full Width below) */}
                 <div className="w-full mt-5">
                     <EbCostChart />
                 </div>
+
+
+
 
                 {/* ROW 2: RECENT LOGS (Full Width List) */}
                 <div className="w-full">

@@ -110,6 +110,66 @@ export const useGetPremiseById = (premiseId?: string) => {
     });
 };
 
+
+// ============================
+// GET PREMISES DROPDOWN
+// ============================
+
+export interface IPremiseDropdownItem {
+  _id: string;
+  premisesName: string;
+  consumerNumber?: string;
+}
+
+interface UseGetPremisesDropdownProps {
+  organizationId?: string;
+  isActive?: boolean | 'all';
+}
+
+export const useGetPremisesDropdown = ({
+  organizationId,
+  isActive = true,
+}: UseGetPremisesDropdownProps) => {
+  const { role } = useGetRole();
+  const api = getApiForRole(role!);
+
+  return useQuery({
+    queryKey: ['premisesDropdown', organizationId, isActive],
+    queryFn: async () => {
+      try {
+        if (!role || !allowedRoles.includes(role)) {
+          throw new Error('Not allowed to make this API call');
+        }
+        if (!api) {
+          throw new Error('API instance not found for role');
+        }
+
+        const params = new URLSearchParams();
+        if (isActive !== undefined) {
+          params.append('isActive', String(isActive));
+        }
+
+        const { data } = await api.get<BaseResponse<IPremiseDropdownItem[]>>(
+          `/premises/dropdown/${organizationId}?${params.toString()}`
+        );
+
+        if (!data.ok) {
+          throw new Error(data.message || 'Failed to fetch premises dropdown');
+        }
+
+        const rawList = data.data || [];
+
+       return rawList
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An error occurred';
+        throw new Error(errorMessage);
+      }
+    },
+    enabled: !!organizationId && !!role && allowedRoles.includes(role),
+  });
+};
+
 // ============================
 // CREATE PREMISES
 // ============================

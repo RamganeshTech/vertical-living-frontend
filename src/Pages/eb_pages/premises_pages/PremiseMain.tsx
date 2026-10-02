@@ -177,7 +177,6 @@ export const PremiseMain: React.FC = () => {
                                             )}
                                         </Td>
 
-
                                         <Td>
                                             <p className="font-medium text-text-main flex items-center gap-2">
                                                 {/* <i className="fas fa-map-marker-alt text-action-primary text-sm"></i> */}
@@ -232,7 +231,7 @@ export const PremiseMain: React.FC = () => {
                                                         variant="secondary"
                                                         className="h-8 w-8 p-0 text-text-main hover:text-action-primary hover:bg-primary-soft/20 rounded-md"
                                                         onClick={() => navigate(`single/${item._id}`)}
-                                                        title="Edit Premises"
+                                                        title="view Premises"
                                                     >
                                                         <i className="fas fa-eye text-sm"></i>
                                                     </Button>

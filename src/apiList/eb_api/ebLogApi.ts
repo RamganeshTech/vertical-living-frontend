@@ -502,3 +502,159 @@ export const useGetEbPremisesCharge = ({
         enabled: !!organizationId && !!premisesId,
     });
 };
+
+
+
+
+//  this hooks is for the comparig multiple premises for the kw used, cost permises wise 
+
+export type ComparisonPeriod = 'week' | 'month' | 'year' | 'custom';
+export type ComparisonSortBy = 'cost' | 'kwUsed' | 'name';
+
+export type ComparisonStatus =
+  | 'ok'
+  | 'no_readings_in_period'
+  | 'insufficient_readings'
+  | 'invalid_or_meter_reset'
+  | 'no_tariff';
+
+  
+export interface IPremisesComparisonItem {
+  premisesId: string;
+  premisesName: string;
+  kwUsed: number | null;
+  cost: number | null;
+  unitsCost: number | null;
+  fixedCost: number | null;
+  ratePerUnit: number | null;
+  billingMode: 'telescopic' | 'flat' | null;
+  sanctionedLoad: number;
+  startReading: number | null;
+  endReading: number | null;
+  readingStartDate: string | null;
+  readingEndDate: string | null;
+  status: ComparisonStatus;
+}
+
+export interface IPremisesComparisonPeriodInfo {
+  type: ComparisonPeriod;
+  label: string;
+  from: string; // YYYY-MM-DD
+  to: string; // YYYY-MM-DD
+  days: number;
+  billingMonths: number;
+  includesFixedCharge: boolean;
+}
+
+
+export interface IPremisesComparisonResponse {
+  period: IPremisesComparisonPeriodInfo;
+  chart: {
+    labels: string[];
+    kwUsed: (number | null)[];
+    cost: (number | null)[];
+  };
+  premises: IPremisesComparisonItem[];
+  totals: {
+    kwUsed: number;
+    cost: number;
+    premisesCount: number;
+    premisesWithData: number;
+  };
+}
+
+export interface UseGetPremisesConsumptionCostComparisonProps {
+  organizationId: string;
+  period?: ComparisonPeriod;
+  date?: string; // YYYY-MM-DD (for period='week')
+  year?: number | string; // (for period='month' or 'year')
+  month?: number | string; // (for period='month')
+  from?: string; // YYYY-MM-DD (for period='custom')
+  to?: string; // YYYY-MM-DD (for period='custom')
+  premisesIds?: string[]; // Array of premise IDs
+  sortBy?: ComparisonSortBy;
+  includeFixedCharge?: boolean;
+}
+
+
+export const useGetPremisesConsumptionCostComparison = ({
+  organizationId,
+  period = 'month',
+  date,
+  year,
+  month,
+  from,
+  to,
+  premisesIds,
+  sortBy = 'cost',
+  includeFixedCharge = true,
+}: UseGetPremisesConsumptionCostComparisonProps) => {
+  const { role } = useGetRole();
+  const api = getApiForRole(role!);
+
+  const premisesIdsParam = premisesIds?.length ? premisesIds.join(',') : undefined;
+
+  return useQuery({
+    queryKey: [
+      'premisesComparison',
+      organizationId,
+      period,
+      date,
+      year,
+      month,
+      from,
+      to,
+      premisesIdsParam,
+      sortBy,
+      includeFixedCharge,
+    ],
+    queryFn: async () => {
+      try {
+        if (!role || !allowedRoles.includes(role)) {
+          throw new Error('Not allowed to make this API call');
+        }
+        if (!api) {
+          throw new Error('API instance not found for role');
+        }
+
+        const params = new URLSearchParams();
+        params.append('period', period);
+        params.append('sortBy', sortBy);
+        params.append('includeFixedCharge', String(includeFixedCharge));
+
+        // Period-specific query params
+        if (period === 'week' && date) {
+          params.append('date', date);
+        } else if (period === 'month') {
+          if (year !== undefined) params.append('year', String(year));
+          if (month !== undefined) params.append('month', String(month));
+        } else if (period === 'year') {
+          if (year !== undefined) params.append('year', String(year));
+        } else if (period === 'custom') {
+          if (from) params.append('from', from);
+          if (to) params.append('to', to);
+        }
+
+        // Optional premise filtering
+        if (premisesIdsParam) {
+          params.append('premisesIds', premisesIdsParam);
+        }
+
+        const { data } = await api.get<BaseResponse<IPremisesComparisonResponse>>(
+          `/eb/logs/${organizationId}/premises-comparison?${params.toString()}`
+        );
+
+        if (!data.ok) {
+          throw new Error(data.message || 'Failed to fetch premises comparison');
+        }
+
+        return data.data as IPremisesComparisonResponse;
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An error occurred';
+        throw new Error(errorMessage);
+      }
+    },
+    enabled: !!organizationId && !!role && allowedRoles.includes(role),
+  });
+};

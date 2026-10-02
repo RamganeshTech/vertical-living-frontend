@@ -8,8 +8,9 @@ import ProtectedRoutes from './lib/ProtectedRoutes';
 import { socket } from './lib/socket';
 import { useCurrentSupervisor } from './Hooks/useCurrentSupervisor';
 import PrivacyPolicy from './Pages/Home/PrivacyPolicy';
-import MetaReviewDemoDashboard from './Pages/Lead_pages/MetaLead_Pages/MetaReviewDemoDashboard';
-import PremisesSingle from './Pages/eb_pages/premises_pages/PremisesSingle';
+import TermsAndConditions from './Pages/Home/TermsAndConditions';
+const MetaReviewDemoDashboard = lazy(() => import('./Pages/Lead_pages/MetaLead_Pages/MetaReviewDemoDashboard'));
+const PremisesSingle = lazy(() => import('./Pages/eb_pages/premises_pages/PremisesSingle'));
 const PremiseMain = lazy(() => import('./Pages/eb_pages/premises_pages/PremiseMain'));
 const TariffMain = lazy(() => import('./Pages/eb_pages/tariff_pages/TariffMain'));
 const EbLogMain = lazy(() => import('./Pages/eb_pages/EbLogMain'));
@@ -2895,6 +2896,7 @@ function App() {
 
           <Route path='/subcontract/share/:subContractId' element={<PublicSubContract />} />
           <Route path='/privacy-policy' element={<PrivacyPolicy />} />
+          <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
           <Route path='/account-deletion' element={<WebDeletionInfo />} />
 
           <Route path="*" element={<NotFound />} />
