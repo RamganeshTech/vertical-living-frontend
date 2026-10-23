@@ -7,8 +7,11 @@ import { useAuthCheck } from './Hooks/useAuthCheck';
 import ProtectedRoutes from './lib/ProtectedRoutes';
 import { socket } from './lib/socket';
 import { useCurrentSupervisor } from './Hooks/useCurrentSupervisor';
-import PrivacyPolicy from './Pages/Home/PrivacyPolicy';
-import TermsAndConditions from './Pages/Home/TermsAndConditions';
+const PrivacyPolicy = lazy(() => import( './Pages/Home/PrivacyPolicy'));
+const TermsAndConditions = lazy(() => import( './Pages/Home/TermsAndConditions'));
+const MetaAdAccountMain = lazy(() => import( './Pages/Lead_pages/MetaLead_Pages/metaAdAccount_pages/MetaAdAccountMain'));
+const StudioExtractPage = lazy(() => import( './Pages/studio_pages/StudioExtractPage'));
+const StudiosMain = lazy(() => import( './Pages/studio_pages/StudiosMain'));
 const MetaReviewDemoDashboard = lazy(() => import('./Pages/Lead_pages/MetaLead_Pages/MetaReviewDemoDashboard'));
 const PremisesSingle = lazy(() => import('./Pages/eb_pages/premises_pages/PremisesSingle'));
 const PremiseMain = lazy(() => import('./Pages/eb_pages/premises_pages/PremiseMain'));
@@ -203,9 +206,6 @@ const MaterialArrivalOverviewNew = lazy(() => import('./Pages/Stage Pages/Materi
 // import ProjectStageRedirect from './Pages/Projects/ProjectStageRedirect';
 
 const Home = lazy(() => import("./Pages/Home/Home"));
-const Issues = lazy(() => import("./Pages/Issues/Issues"));
-const Phase = lazy(() => import("./Pages/Phases/Phase"));
-const Tasks = lazy(() => import("./Pages/Tasks/Tasks"));
 const Projects = lazy(() => import("./Pages/Projects/Projects"));
 // const Login = lazy(() => import("./Pages/Login/Login"));
 const ProjectDetails = lazy(() => import("./Pages/Projects/ProjectDetails"));
@@ -455,7 +455,7 @@ function App() {
 
 
             <Route path='invitestaff'
-              element={<ProtectedRoutes allowedRoles={["CTO", "owner", "staff", "worker", "client"]}
+              element={<ProtectedRoutes allowedRoles={["CTO", "owner", "staff"]}
                 requiredAction={["create", "delete", "edit", "list"]} requiredDepartment="invitestaff"
 
               >
@@ -463,7 +463,7 @@ function App() {
               </ProtectedRoutes>} />
 
             <Route path='invitecto'
-              element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
                 requiredAction={["create", "delete", "edit", "list"]} requiredDepartment="invitecto"
               >
                 <InviteCTO />
@@ -531,7 +531,7 @@ function App() {
 
 
             <Route path="modularunits" element={
-              <ProtectedRoutes allowedRoles={["owner", "staff", "CTO", "client", "worker"]}
+              <ProtectedRoutes allowedRoles={["owner", "staff", "CTO", "client"]}
                 requiredAction={["create", "delete", "edit", "list"]} requiredDepartment="modularunit"
               >
                 <ModularUnitMainNew />
@@ -539,7 +539,7 @@ function App() {
             } >
 
               <Route path="create" element={
-                <ProtectedRoutes allowedRoles={["owner", "staff", "CTO", "worker"]}
+                <ProtectedRoutes allowedRoles={["owner", "staff", "CTO"]}
                   requiredAction={["create", "delete", "edit", "list"]} requiredDepartment="modularunit"
 
                 >
@@ -547,7 +547,7 @@ function App() {
                 </ProtectedRoutes>} />
 
               <Route path="single/:unitId" element={
-                <ProtectedRoutes allowedRoles={["owner", "staff", "CTO", "client", "worker"]}
+                <ProtectedRoutes allowedRoles={["owner", "staff", "CTO", "client"]}
                   requiredAction={["create", "delete", "edit", "list"]} requiredDepartment="modularunit"
 
                 >
@@ -630,46 +630,6 @@ function App() {
 
 
             </Route>
-            {/* 
-            <Route path="instantcostcalculation" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
-              requiredDepartment="instant_cost_calculation"
-              // ⭐ Allow entry if they can do ANY of these things
-              requiredAction={['list', 'create', 'edit', 'delete']}
-            >
-              <InstantCostCalculation />
-            </ProtectedRoutes>} >
-
-
-              <Route path="products" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
-                requiredDepartment="instant_cost_calculation"
-                // ⭐ Allow entry if they can do ANY of these things
-                requiredAction={['list', 'create', 'edit', 'delete']}
-              >
-                <InstantCostCalculatorProductConfigMain />
-              </ProtectedRoutes>} ></Route>
-
-              <Route path="instant-cost-calculator/dimention/:categoryId" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
-                requiredDepartment="instant_cost_calculation"
-                // ⭐ Allow entry if they can do ANY of these things
-                requiredAction={['list', 'create', 'edit', 'delete']}
-              >
-                <InstantCostCalculatorDimentionMain />
-              </ProtectedRoutes>} >
-
-                <Route path="single/:dimensionKey" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
-                  requiredDepartment="instant_cost_calculation"
-                  // ⭐ Allow entry if they can do ANY of these things
-                  requiredAction={['list', 'create', 'edit', 'delete']}
-                >
-                  <InstantCostCalculatorDimentionSingle />
-                </ProtectedRoutes>} ></Route>
-
-
-
-              </Route>
-
-
-            </Route> */}
 
 
             {/* Parent wrapper for the base path. Note: No 'element' property here! */}
@@ -1384,8 +1344,35 @@ function App() {
 
             </Route>
 
+            <Route path="studio" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
+              requiredDepartment="studio"
+              // ⭐ Allow entry if they can do ANY of these things
+              requiredAction={['list', 'edit', "create", "delete"]}
+            >
+              <StudiosMain />
+            </ProtectedRoutes>} >
 
-            <Route path="cutlistmain" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
+             <Route path="single/:id" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
+              requiredDepartment="studio"
+              // ⭐ Allow entry if they can do ANY of these things
+              requiredAction={['list', 'edit', "create", "delete"]}
+            >
+              <StudioExtractPage />
+            </ProtectedRoutes>} />
+
+
+            <Route path="create" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
+              requiredDepartment="studio"
+              // ⭐ Allow entry if they can do ANY of these things
+              requiredAction={['list', 'edit', "create", "delete"]}
+            >
+              <StudioExtractPage />
+            </ProtectedRoutes>} />
+
+            </Route>
+
+
+            <Route path="cutlistmain" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
               requiredDepartment="cutlist"
               // ⭐ Allow entry if they can do ANY of these things
               requiredAction={['list', 'edit', "create", "delete"]}
@@ -1393,7 +1380,7 @@ function App() {
               <CutlistMain />
             </ProtectedRoutes>} >
 
-              <Route path="cutlistsingle/:id" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
+              <Route path="cutlistsingle/:id" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
                 requiredDepartment="cutlist"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'edit', "create",]}
@@ -1401,7 +1388,7 @@ function App() {
                 <CutlistSingle />
               </ProtectedRoutes>} />
 
-              <Route path="create" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
+              <Route path="create" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
                 requiredDepartment="cutlist"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['edit', "create"]}
@@ -1535,6 +1522,7 @@ function App() {
               <MetaLeadMain />
             </ProtectedRoutes>} >
 
+
               <Route path="single/:id" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
                 requiredDepartment="leadmodule"
                 // ⭐ Allow entry if they can do ANY of these things
@@ -1542,15 +1530,25 @@ function App() {
               >
                 <MetaLeadSingle />
               </ProtectedRoutes>} />
-
             </Route>
 
             <Route path="meta-leads-main" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
               requiredDepartment="leadmodule"
+              //  this is dummy 
               // ⭐ Allow entry if they can do ANY of these things
               requiredAction={['list', 'edit', "create", "delete"]}
             >
               <MetaReviewDemoDashboard />
+            </ProtectedRoutes>} >
+
+            </Route>
+
+            <Route path="meta-ad-account" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
+              requiredDepartment="leadmodule"
+              // ⭐ Allow entry if they can do ANY of these things
+              requiredAction={['list', 'edit', "create", "delete"]}
+            >
+              <MetaAdAccountMain />
             </ProtectedRoutes>} >
 
             </Route>
@@ -2046,15 +2044,6 @@ function App() {
 
 
 
-
-
-
-
-
-
-
-
-
             <Route path="worklibrary" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
               requiredDepartment="stafftask"
               // ⭐ Allow entry if they can do ANY of these things
@@ -2219,8 +2208,7 @@ function App() {
             {/* <Route path="transportationlist" element={<Transportationlist />} /> */}
 
             <Route path="prerequisites" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff",
-                "client", "worker"
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff"
               ]}
                 requiredDepartment="prerequisites"
                 // ⭐ Allow entry if they can do ANY of these things
@@ -2234,7 +2222,7 @@ function App() {
 
 
             <Route path="inventory" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker",]}
                 requiredDepartment="inventory"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2261,7 +2249,7 @@ function App() {
             </Route>
 
             <Route path="workers" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "client", "worker"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                 requiredDepartment="inviteworker"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2271,7 +2259,7 @@ function App() {
               </ProtectedRoutes>
             } />
             <Route path="inviteclient" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "client", "worker"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
                 requiredDepartment="inviteclient"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2317,7 +2305,7 @@ function App() {
             </Route>
 
             <Route path="sitemeasurement" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "client", "worker"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "client"]}
                 requiredDepartment="sitemeasurement"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2362,7 +2350,7 @@ function App() {
 
 
             <Route path="designapproval" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                 requiredDepartment="designapproval"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2373,7 +2361,7 @@ function App() {
             } />
 
             <Route path="technicalconsultant" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                 requiredDepartment="technicalconsultant"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2579,7 +2567,7 @@ function App() {
 
 
             <Route path="ordermaterial" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                 requiredDepartment="ordermaterial"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2599,7 +2587,7 @@ function App() {
               } /> */}
 
               <Route path="siteorders" element={
-                <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+                <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                   requiredDepartment="ordermaterial"
                   // ⭐ Allow entry if they can do ANY of these things
                   requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2659,7 +2647,7 @@ function App() {
 
 
             <Route path="materialarrival" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                 requiredDepartment="materialarrival"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2680,7 +2668,7 @@ function App() {
             </Route>
 
             <Route path="workmainschedule" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                 requiredDepartment="workschedule"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2696,7 +2684,7 @@ function App() {
               } /> */}
 
               <Route path="dailyschedule/:sectionId" element={
-                <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+                <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                   requiredDepartment="workschedule"
                   // ⭐ Allow entry if they can do ANY of these things
                   requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2707,7 +2695,7 @@ function App() {
               } >
 
                 <Route path="workreport" element={
-                  <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+                  <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                     requiredDepartment="workschedule"
                     // ⭐ Allow entry if they can do ANY of these things
                     requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2740,7 +2728,7 @@ function App() {
             </Route>
 
             <Route path="qualitycheck" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                 requiredDepartment="qualitycheck"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2750,7 +2738,7 @@ function App() {
               </ProtectedRoutes>
             } >
               <Route path="qualitycheckroom/:roomName" element={
-                <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+                <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                   requiredDepartment="qualitycheck"
                   // ⭐ Allow entry if they can do ANY of these things
                   requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2812,7 +2800,7 @@ function App() {
             </Route>
 
             <Route path="cleaning" element={
-              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+              <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                 requiredDepartment="cleaning"
                 // ⭐ Allow entry if they can do ANY of these things
                 requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2822,7 +2810,7 @@ function App() {
               </ProtectedRoutes>
             } >
               <Route path="cleaningroom/:roomId" element={
-                <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker", "client"]}
+                <ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
                   requiredDepartment="cleaning"
                   // ⭐ Allow entry if they can do ANY of these things
                   requiredAction={['list', 'create', 'edit', 'delete']}
@@ -2846,22 +2834,6 @@ function App() {
           </Route>
 
 
-
-          {
-            <>
-              <Route path="/phase" element={<ProtectedRoutes allowedRoles={["owner"]}>
-                <Phase />
-              </ProtectedRoutes>} />
-
-              <Route path="/issues" element={<ProtectedRoutes allowedRoles={["owner"]}>
-                <Issues />
-              </ProtectedRoutes>} />
-
-              <Route path="/tasks" element={<ProtectedRoutes allowedRoles={["owner"]}>
-                <Tasks />
-              </ProtectedRoutes>} />
-            </>
-          }
 
 
           <Route path="/workers" element={<ProtectedRoutes allowedRoles={["staff"]} >

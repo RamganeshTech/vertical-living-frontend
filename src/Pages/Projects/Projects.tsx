@@ -195,15 +195,16 @@ export const PERMISSION_MAPPING: Record<string, string | string[]> = {
   SHORTLIST: "referencedesign",
   DESIGNLAB: "design",
   CAD: "cad",
-
+  
   COMMONORDER: "commonorder",
   TOOLMANAGEMENT: "toolhardware",
-
+  
   // ACCOUNTING: "accounts" || "billing" || "payments",
   ACCOUNTING: ["accounts", "billing", "payments", "vendor", "customer", "invoice",
     "expense", "billtemplate", "purchaseorder",
     "vendorpayment", "salesorder", "retailinvoice",],
-
+    
+    STUDIO: "studio",
   CUTLIST: "cutlist",
   PINCODE: "pincode",
   PINCODEMAPPING: "pincodemappingmain",
@@ -267,6 +268,7 @@ export const getProjectPaths = (organizationId: string | undefined): Record<stri
     ACCOUNTING: `/organizations/${organizationId}/projects/accounting`,
     DESIGNLAB: `/organizations/${organizationId}/projects/designlabmain`,
     CUTLIST: `/organizations/${organizationId}/projects/cutlistmain`,
+    STUDIO: `/organizations/${organizationId}/projects/studio`,
     PINCODE: `/organizations/${organizationId}/projects/pincodemain`,
     PINCODEPROJECTSASSIGNMENT: `/organizations/${organizationId}/projects/pincodeprojectmain`,
     EXECUTIONPARTNER: `/organizations/${organizationId}/projects/executionpartnermain`,

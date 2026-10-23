@@ -122,7 +122,7 @@ export default function EbLogMain() {
         <div className="w-full h-full bg-brand-surface flex flex-col p-2 sm:p-4 space-y-4 font-sans">
 
             {/* --- Header Section --- */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0 px-2 pb-2 border-b border-ash-medium">
+            <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0 px-2 pb-2 border-b border-ash-medium">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-bold text-text-main flex items-center gap-3">
                         <i className="fas fa-bolt text-text-main"></i>
@@ -160,7 +160,7 @@ export default function EbLogMain() {
                         </div>
                     )}
                 </div>
-            </div>
+            </header>
 
             {/* --- Main Content Layout (Responsive 25% Filters / 75% Table) --- */}
             <div className="flex-1 flex flex-col lg:flex-row gap-5 h-[calc(100vh-140px)] relative">
@@ -175,7 +175,7 @@ export default function EbLogMain() {
 
                 {/* LEFT PANEL: Filters */}
                 <div className={`
-                    fixed inset-y-0 left-0 z-50 w-[280px] bg-surface border-r border-ash-medium p-5 flex flex-col gap-5 shadow-2xl transition-transform duration-300 ease-in-out
+                    fixed inset-y-0 bg-brand-surface left-0 z-50 w-[280px] bg-surface border-r border-ash-medium p-5 flex flex-col gap-5 shadow-2xl transition-transform duration-300 ease-in-out
                     lg:static lg:w-[25%] lg:min-w-[260px] lg:max-w-[320px] lg:shrink-0 lg:rounded-lg lg:shadow-sm lg:translate-x-0 lg:border lg:z-auto
                     ${isMobileFilterOpen ? 'translate-x-0' : '-translate-x-full'}
                     overflow-y-auto custom-scrollbar

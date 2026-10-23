@@ -23,6 +23,7 @@ const ORG_MODULES = [
     "vendorpayment", "salesorder", "retailinvoice",
     "records",
 
+    "studio",
     "pincode",
     "pincodeMapping",
 
@@ -96,6 +97,49 @@ const getDeptStyle = (dept: string) => {
     }
 };
 
+
+const ROLE_ALLOWED_MODULES: Record<string, string[]> = {
+    worker: [
+        // Org
+        'subcontract', "commonorder", 
+         "toolhardware",
+        "modularunit",
+        // Project
+        // "prerequisites",
+         "inventory", 
+        //  "inviteworker", 
+          "onboarding",
+        "clientrequirement",
+        //  "sitemeasurement", 
+        "sampledesign", "designapproval",
+        "technicalconsultant", "paymentconfirmation", "ordermaterial", "materialarrival",
+        "workschedule", "installation", "qualitycheck", "cleaning", "projectdelivery"
+
+    ],
+    client: [
+        // Org
+        // 'design', 'billing',
+        // Project
+        // 'clientrequirement', 'sitemeasurement', 'paymentconfirmation', 'projectdelivery',
+        // "invitestaff", "invitecto",
+         "modularunit", 
+        //  "prerequisites",
+        //   "inventory",
+        //    "inviteworker", 
+        // "inviteclient", 
+        "onboarding", "clientrequirement", "sitemeasurement", "sampledesign",
+        //  "technicalconsultant",
+          "paymentconfirmation", 
+        //  "ordermaterial", "materialarrival", 
+        //  "workschedule", 
+         "installation", 
+        //  "qualitycheck",
+        //   "cleaning", 
+          "projectdelivery"
+    ],
+};
+
+
 const StaffPermissionsSingle = () => {
     const { userId } = useParams();
     const navigate = useNavigate();
@@ -138,34 +182,48 @@ const StaffPermissionsSingle = () => {
     const role = userData?.role?.toLowerCase();
 
     // Helper to filter keys based on role
+    // const filterKeys = (keys: string[]) => {
+    //     if (!role) return [];
+    //     if (role === 'owner' || role === 'cto') return keys;
+
+    //     if (role === 'staff') {
+    //         // return keys.filter(k => k !== 'stafftask');
+    //         return keys
+    //     }
+
+    //     if (role === 'worker') {
+    //         // const workerAllowed = [
+    //         //     'subcontract', 'ordermaterial', 'logistics', 'procurement', // Org
+    //         //     'workschedule', 'technicalconsultant', 'materialarrival', 'installation', 'cleaning' // Project
+    //         // ];
+    //         // return keys.filter(k => workerAllowed.includes(k));
+    //         return keys
+    //     }
+
+    //     if (role === 'client') {
+    //         // const clientAllowed = [
+    //         //     'design', 'billing', 'materialquote', // Org
+    //         //     'requirementform', 'clientrequirement', 'sitemeasurement', 'paymentconfirmation', 'projectdelivery' // Project
+    //         // ];
+    //         // return keys.filter(k => clientAllowed.includes(k));
+    //         return keys
+
+    //     }
+    //     return [];
+    // };
+
+
     const filterKeys = (keys: string[]) => {
         if (!role) return [];
-        if (role === 'owner' || role === 'cto') return keys;
 
-        if (role === 'staff') {
-            // return keys.filter(k => k !== 'stafftask');
-            return keys
+        const allowed = ROLE_ALLOWED_MODULES[role];
+
+        // owner / cto / staff → no restriction entry → show everything
+        if (!allowed) {
+            return ['owner', 'cto', 'staff'].includes(role) ? keys : [];
         }
 
-        if (role === 'worker') {
-            // const workerAllowed = [
-            //     'subcontract', 'ordermaterial', 'logistics', 'procurement', // Org
-            //     'workschedule', 'technicalconsultant', 'materialarrival', 'installation', 'cleaning' // Project
-            // ];
-            // return keys.filter(k => workerAllowed.includes(k));
-            return keys
-        }
-
-        if (role === 'client') {
-            // const clientAllowed = [
-            //     'design', 'billing', 'materialquote', // Org
-            //     'requirementform', 'clientrequirement', 'sitemeasurement', 'paymentconfirmation', 'projectdelivery' // Project
-            // ];
-            // return keys.filter(k => clientAllowed.includes(k));
-            return keys
-
-        }
-        return [];
+        return keys.filter(k => allowed.includes(k));
     };
 
     const visibleOrgModules = useMemo(() => filterKeys(ORG_MODULES), [role]);

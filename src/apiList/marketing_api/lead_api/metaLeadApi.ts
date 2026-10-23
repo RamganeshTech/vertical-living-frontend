@@ -2,14 +2,44 @@
 import { type AxiosInstance } from 'axios';
 
 // Fetch all Meta Ads Leads
-export const fetchMetaAdLeads = async ({ api, organizationId }: { api: AxiosInstance , organizationId:string}) => {
+export const fetchMetaAdLeads = async ({ api, organizationId }: { api: AxiosInstance, organizationId: string }) => {
     // Matches: MetaRoutes.get('/all-leads')
     const { data } = await api.get('/v1/lead/meta/all-leads', {
-        params: { organizationId } 
+        params: { organizationId }
     });
     if (!data.ok) throw new Error(data.message);
     return data.data;
 };
+
+
+
+export interface FetchMetaAdLeadsV1Params {
+    api: AxiosInstance;
+    organizationId: string;
+    sync?: boolean;
+}
+
+// Fetch Meta Ads Leads (v1)
+export const fetchMetaAdLeadsV1 = async ({
+    api,
+    organizationId,
+    sync = false,
+}: FetchMetaAdLeadsV1Params) => {
+    // Matches: MetaRoutes.get('/v1/all-leads') (mounted under your lead/meta base route)
+    const { data } = await api.get("/v1/lead/meta/v1/all-leads", {
+        params: {
+            organizationId,
+            ...(sync ? { sync: "true" } : {}),
+        },
+    });
+
+    if (!data.ok) {
+        throw new Error(data.message || "Failed to fetch Meta leads");
+    }
+
+    return data.data;
+};
+
 
 // Update Lead Status (Triggers Conversions API on backend)
 export const updateMetaLeadStatusApi = async ({
@@ -54,6 +84,38 @@ export const useGetMetaAdLeads = ({
         },
         // Only run the query if the API and role are ready
         enabled: !!api && !!role && allowedRoles.includes(role),
+    });
+};
+
+
+
+interface UseGetMetaAdLeadsV1Props {
+    organizationId: string;
+    sync?: boolean;
+}
+
+export const useGetMetaAdLeadsV1 = ({
+    organizationId,
+    sync = false, 
+}: UseGetMetaAdLeadsV1Props) => {
+    const { role } = useGetRole();
+    const api = getApiForRole(role!);
+
+    return useQuery({
+        // Include organizationId and sync in queryKey so cache invalidates appropriately
+        queryKey: ["metaAdLeadsV1", organizationId, sync],
+        queryFn: async () => {
+            if (!role || !allowedRoles.includes(role)) {
+                throw new Error("Not allowed to make this API call");
+            }
+            if (!api) {
+                throw new Error("API instance not found for role");
+            }
+
+            return await fetchMetaAdLeadsV1({ api, organizationId, sync });
+        },
+        // Only run if organizationId exists, api is initialized, and role is allowed
+        enabled: !!api && !!role && allowedRoles.includes(role) && !!organizationId,
     });
 };
 

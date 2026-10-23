@@ -1,12 +1,12 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { Outlet, useNavigate, useParams } from 'react-router-dom';
-import { useGetMetaAdLeads, useUpdateMetaLeadStatus } from '../../../apiList/marketing_api/lead_api/metaLeadApi'; // Adjust import path
+import {  useGetMetaAdLeadsV1, useUpdateMetaLeadStatus } from '../../../apiList/marketing_api/lead_api/metaLeadApi'; // Adjust import path
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/Select';
 
 // Pre-defined stages for the Kanban Board matching the backend logic
 const STAGES = ['New', 'Contacted', 'Qualified', 'Converted', 'Not Interested'];
 
-const MetaLeadsPage = () => {
+const MetaLeadsPage = () => { 
     const navigate = useNavigate();
     const { organizationId } = useParams() as { organizationId: string };
 
@@ -31,7 +31,8 @@ const MetaLeadsPage = () => {
         isError,
         error,
         refetch
-    } = useGetMetaAdLeads({
+    // } = useGetMetaAdLeads({
+    } = useGetMetaAdLeadsV1({
         organizationId,
     });
 
