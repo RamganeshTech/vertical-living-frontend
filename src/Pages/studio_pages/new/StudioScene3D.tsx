@@ -1,189 +1,3 @@
-// import { useLayoutEffect, useMemo } from "react";
-// import * as THREE from "three";
-// import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
-// import { Edges, Html, OrbitControls } from "@react-three/drei";
-// import type { Wall } from "./planReader";
-// import { WALL_T, type SceneRoom } from "./studioScene";
-
-// const S = 0.001; // mm to metres
-// type V3 = [number, number, number];
-
-// const FLOOR: Record<string, string> = {
-//   bedroom: "#e6dccd", kids: "#e8dcc8", kitchen: "#dfe3e6", living: "#e5e1d8", dining: "#e5e1d8",
-//   bath: "#d7e3ea", balcony: "#d9e2d3", foyer: "#e5e1d8",
-// };
-
-// /* one box, given by its two corners in mm */
-// function Block(props: {
-//   min: V3; max: V3; color: string; opacity?: number; ghost?: boolean; highlight?: boolean;
-//   onClick?: (e: ThreeEvent<MouseEvent>) => void;
-// }) {
-//   const { min, max, color, opacity = 1, ghost, highlight, onClick } = props;
-//   const size: V3 = [(max[0] - min[0]) * S, (max[1] - min[1]) * S, (max[2] - min[2]) * S];
-//   const pos: V3 = [((min[0] + max[0]) / 2) * S, ((min[1] + max[1]) / 2) * S, ((min[2] + max[2]) / 2) * S];
-//   return (
-//     <mesh position={pos} onClick={onClick} raycast={ghost ? () => null : undefined}>
-//       <boxGeometry args={size} />
-//       <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
-//       {highlight && <Edges color="#ff4a1c" />}
-//     </mesh>
-//   );
-// }
-
-// /* where a wall sits: `at` gives the box for a piece of that wall (s along the wall, y up, t depth into the room) */
-// function wallAt(label: Wall, w: number, d: number) {
-//   const T = WALL_T;
-//   switch (label) {
-//     case "A": return { len: w, at: (s0: number, s1: number, y0: number, y1: number, t0 = 0, t1 = T) => ({ min: [s0, y0, t0] as V3, max: [s1, y1, t1] as V3 }) };
-//     case "C": return { len: w, at: (s0: number, s1: number, y0: number, y1: number, t0 = 0, t1 = T) => ({ min: [s0, y0, d - t1] as V3, max: [s1, y1, d - t0] as V3 }) };
-//     case "B": return { len: d, at: (s0: number, s1: number, y0: number, y1: number, t0 = 0, t1 = T) => ({ min: [t0, y0, s0] as V3, max: [t1, y1, s1] as V3 }) };
-//     default: return { len: d, at: (s0: number, s1: number, y0: number, y1: number, t0 = 0, t1 = T) => ({ min: [w - t1, y0, s0] as V3, max: [w - t0, y1, s1] as V3 }) };
-//   }
-// }
-
-// /* a wall as solid pieces around its door and window holes */
-// function wallPieces(room: SceneRoom, label: Wall) {
-//   const f = wallAt(label, room.w, room.d);
-//   const H = room.height;
-//   const ops = room.openings.filter((o) => o.wall === label).sort((p, q) => p.x - q.x);
-//   const pieces: { min: V3; max: V3 }[] = [];
-//   let cur = 0;
-//   for (const o of ops) {
-//     const s0 = Math.max(cur, o.x), s1 = Math.min(f.len, o.x + o.w);
-//     if (s1 <= s0) continue;
-//     if (s0 > cur) pieces.push(f.at(cur, s0, 0, H));
-//     const top = Math.min(H, o.sill + o.h);
-//     if (o.sill > 0) pieces.push(f.at(s0, s1, 0, o.sill));
-//     if (top < H) pieces.push(f.at(s0, s1, top, H));
-//     cur = s1;
-//   }
-//   if (cur < f.len) pieces.push(f.at(cur, f.len, 0, H));
-//   return pieces;
-// }
-
-// interface RoomMeshProps {
-//   room: SceneRoom;
-//   detail: boolean; // true: this room alone, false: part of the whole floor
-//   selectedId: string | null;
-//   onSelect: (id: string | null) => void;
-//   onOpenRoom: (index: number) => void;
-// }
-
-// function RoomMesh({ room, detail, selectedId, onSelect, onOpenRoom }: RoomMeshProps) {
-//   const { w, d, height: H } = room;
-//   // on the whole floor any click opens the room, in the room view it selects the thing you clicked
-//   const click = (id: string) => (e: ThreeEvent<MouseEvent>) => {
-//     e.stopPropagation();
-//     if (detail) onSelect(id);
-//     else onOpenRoom(room.index);
-//   };
-//   const origin: V3 = detail ? [0, 0, 0] : [room.x * S, 0, room.z * S];
-
-//   return (
-//     <group position={origin}>
-//       <Block min={[0, -40, 0]} max={[w, 0, d]} color={FLOOR[room.kind] ?? "#e5e1d8"} onClick={detail ? undefined : click("floor")} />
-
-//       {(["A", "B", "C", "D"] as Wall[]).map((label) => {
-//         const fade = detail && (label === "C" || label === "D"); // the two walls nearest the camera
-//         return wallPieces(room, label).map((p, n) => (
-//           <Block
-//             key={`${label}${n}`} min={p.min} max={p.max} color="#f4f1ea"
-//             opacity={fade ? 0.15 : 1} ghost={fade}
-//             highlight={selectedId === `wall:${label}`}
-//             onClick={click(`wall:${label}`)}
-//           />
-//         ));
-//       })}
-
-//       {room.openings.map((o, n) => {
-//         if (o.t === "arch") return null;
-//         const f = wallAt(o.wall, w, d);
-//         const s1 = Math.min(f.len, o.x + o.w);
-//         const top = Math.min(H, o.sill + o.h);
-//         const glass = o.t === "window" || o.t === "slide";
-//         const b = glass ? f.at(o.x, s1, o.sill, top, 35, 65) : f.at(o.x, s1, o.sill, top, 30, 70);
-//         return (
-//           <Block
-//             key={`op${n}`} min={b.min} max={b.max}
-//             color={glass ? "#9fd4ff" : o.t === "door" ? "#7a4a2b" : "#5b6177"}
-//             opacity={glass ? 0.35 : 1}
-//             highlight={selectedId === `opening:${n}`}
-//             onClick={click(`opening:${n}`)}
-//           />
-//         );
-//       })}
-
-//       {room.objects.map((obj) => (
-//         <Block
-//           key={obj.id} min={[obj.x, 0, obj.z]} max={[obj.x + obj.w, obj.h, obj.z + obj.d]} color={obj.color}
-//           highlight={selectedId === `object:${obj.id}`} onClick={click(`object:${obj.id}`)}
-//         />
-//       ))}
-
-//       {!detail && (
-//         <Html position={[(w * S) / 2, 0.05, (d * S) / 2]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-//           <span className="whitespace-nowrap rounded bg-white/85 px-1.5 py-0.5 text-[11px] font-semibold text-gray-800 shadow-sm">{room.name}</span>
-//         </Html>
-//       )}
-//     </group>
-//   );
-// }
-
-// /* puts the camera back whenever the room or the view changes */
-// function CameraRig({ center, span, view, resetKey }: { center: V3; span: number; view: "3d" | "top"; resetKey: string }) {
-//   const camera = useThree((s) => s.camera);
-//   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
-//   useLayoutEffect(() => {
-//     const dist = span * 1.5 + 2;
-//     const dir = (view === "top" ? new THREE.Vector3(0, 1, 0.001) : new THREE.Vector3(0.55, 0.75, 0.9)).normalize();
-//     camera.position.set(center[0] + dir.x * dist, center[1] + dir.y * dist, center[2] + dir.z * dist);
-//     camera.lookAt(center[0], center[1], center[2]);
-//     if (controls) {
-//       controls.target.set(center[0], center[1], center[2]);
-//       controls.update();
-//     }
-//   }, [resetKey, controls]);
-//   return null;
-// }
-
-// interface Props {
-//   rooms: SceneRoom[];
-//   width: number;
-//   depth: number;
-//   openIndex: number | null; // null = whole floor
-//   view: "3d" | "top";
-//   selectedId: string | null;
-//   onSelect: (id: string | null) => void;
-//   onOpenRoom: (index: number) => void;
-// }
-
-// export default function StudioScene3D({ rooms, width, depth, openIndex, view, selectedId, onSelect, onOpenRoom }: Props) {
-//   const room = openIndex === null ? null : rooms[openIndex];
-//   const center = useMemo<V3>(
-//     () => (room ? [(room.w * S) / 2, room.height * S * 0.3, (room.d * S) / 2] : [(width * S) / 2, 0, (depth * S) / 2]),
-//     [room, width, depth],
-//   );
-//   const span = room ? Math.max(room.w, room.d) * S : Math.max(width, depth) * S;
-
-//   return (
-//     <Canvas camera={{ fov: 40, near: 0.05, far: 500, position: [10, 10, 10] }} onPointerMissed={() => onSelect(null)}>
-//       <color attach="background" args={["#eef0f3"]} />
-//       <ambientLight intensity={0.8} />
-//       <directionalLight position={[8, 14, 6]} intensity={1.1} />
-//       <CameraRig center={center} span={span} view={view} resetKey={`${openIndex ?? "floor"}-${view}`} />
-//       <OrbitControls makeDefault target={center} />
-//       {room ? (
-//         <RoomMesh room={room} detail selectedId={selectedId} onSelect={onSelect} onOpenRoom={onOpenRoom} />
-//       ) : (
-//         rooms.map((r) => <RoomMesh key={r.index} room={r} detail={false} selectedId={null} onSelect={onSelect} onOpenRoom={onOpenRoom} />)
-//       )}
-//     </Canvas>
-//   );
-// }
-
-
-
-// SECOND VERSION
 
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import * as THREE from "three";
@@ -192,6 +6,8 @@ import { Edges, Html, OrbitControls } from "@react-three/drei";
 import type { Wall } from "./planReader";
 import { DEC, FINISH_LOOK, doorCount, eff, type EditRoom, type Item } from "./studioCatalog";
 import { WALL_T, floorExtent, poseOf } from "./studioScene";
+import { wallLook } from "./wallTextures";
+import { PanoramaControls } from "./PanoramaControls";
 
 const S = 0.001; // mm to metres
 
@@ -249,12 +65,58 @@ function Block(props: { min: V3; max: V3; color: string; opacity?: number; ghost
     );
 }
 
+/** a box between two corners (mm) whose UVs are real-world mm, so patterns keep their size and line up across gaps */
+function wallGeometry(min: V3, max: V3, origin: number) {
+    const size = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+    const geometry = new THREE.BoxGeometry(size[0] * S, size[1] * S, size[2] * S);
+    const position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+        const x = min[0] + position.getX(i) / S + size[0] / 2;
+        const y = min[1] + position.getY(i) / S + size[1] / 2;
+        const z = min[2] + position.getZ(i) / S + size[2] / 2;
+        if (Math.abs(normal.getX(i)) > 0.5) uv.setXY(i, z * S, (y - origin) * S);
+        else if (Math.abs(normal.getY(i)) > 0.5) uv.setXY(i, x * S, z * S);
+        else uv.setXY(i, x * S, (y - origin) * S);
+    }
+    uv.needsUpdate = true;
+    return geometry;
+}
+
+function WallPiece(props: { min: V3; max: V3; surface: WallSurface; opacity?: number; ghost?: boolean; highlight?: boolean; onClick?: (e: ThreeEvent<MouseEvent>) => void }) {
+    const { min, max, surface, opacity = 1, ghost, highlight, onClick } = props;
+    const geometry = useMemo(() => wallGeometry(min, max, surface.origin), [min.join(), max.join(), surface.origin]);
+    useEffect(() => () => geometry.dispose(), [geometry]);
+    const look = useMemo(() => wallLook(surface.layerType, surface.color, surface.pattern), [surface.layerType, surface.color, surface.pattern]);
+
+    return (
+        <mesh
+            geometry={geometry}
+            position={[((min[0] + max[0]) / 2) * S, ((min[1] + max[1]) / 2) * S, ((min[2] + max[2]) / 2) * S]}
+            onClick={onClick} raycast={ghost ? () => null : undefined}
+            onPointerOver={onClick ? () => setCursor("pointer") : undefined}
+            onPointerOut={onClick ? () => setCursor("") : undefined}
+        >
+            {/* <meshStandardMaterial
+                color={look.color} map={look.map} bumpMap={look.bumpMap} bumpScale={look.bumpScale} roughness={look.roughness}
+                transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1}
+            /> */}
+
+            <meshStandardMaterial
+                key={`${surface.layerType}|${surface.pattern ?? ""}|${surface.color}|${opacity < 1}`}
+                color={look.color} map={look.map} bumpMap={look.bumpMap} bumpScale={look.bumpScale} roughness={look.roughness}
+                transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1}
+            />
+
+            {highlight && <Edges color="#ff4a1c" />}
+        </mesh>
+    );
+}
 
 
 /* ---------- furniture shapes, drawn from the same flags the options use ---------- */
 const T18 = 18;
 function unitParts(it: Item, hasTop: boolean): PP[] {
-    
+
     const T = eff(it), a = it.width, b = T.depth, h = T.height, y0 = T.heightFromFloor, out: PP[] = [];
     if (T.unitKind === "bed") {
         out.push({ x: 0, y: 0, z: 0, w: a, h: T.height, d: b, kind: "fin" });
@@ -305,7 +167,7 @@ function unitParts(it: Item, hasTop: boolean): PP[] {
 }
 
 function decorParts(it: Item, H: number): PP[] {
-   
+
     const D = DEC[it.type], a = it.width, b = D.depth, y0 = it.heightFromFloor ?? 0, c = it.color ?? D.colors[0][1];
     const h = it.type === "curtains" ? Math.max(1000, H - y0 - 120) : D.height;
 
@@ -360,84 +222,99 @@ function wallAt(label: Wall, w: number, d: number) {
     }
 }
 
-/** a wall as solid pieces around its holes, coloured by the wall finish (tiles stop at the tiled height) */
+// /** a wall as solid pieces around its holes, coloured band by band from its layers (last layer wins) */
 // function wallBlocks(room: EditRoom, label: Wall) {
-//     const f = wallAt(label, room.width, room.depth), H = room.height, fin = room.wallFinishes[label];
-//     const plain = "#e4dfd6";
-//     const low = fin.finishType === "none" ? plain : fin.color;
-//     const tileTop = fin.finishType === "tile" && (fin.tiledHeight ?? 0) > 0 && (fin.tiledHeight ?? 0) < H ? (fin.tiledHeight as number) : H;
-//     const high = fin.finishType === "tile" ? plain : low;
+//   const f = wallAt(label, room.width, room.depth), H = room.height;
+//   const plain = "#e4dfd6";
 
-//     const pieces: { min: V3; max: V3 }[] = [];
-//     let cur = 0;
-//     for (const o of room.openings.filter((q) => q.wall === label).sort((p, q) => p.offset - q.offset)) {
-//         const s0 = Math.max(cur, o.offset), s1 = Math.min(f.len, o.offset + o.width);
-//         if (s1 <= s0) continue;
-//         if (s0 > cur) pieces.push(f.at(cur, s0, 0, H));
-//         const top = Math.min(H, o.sillHeight + o.height);
-//         if (o.sillHeight > 0) pieces.push(f.at(s0, s1, 0, o.sillHeight));
-//         if (top < H) pieces.push(f.at(s0, s1, top, H));
-//         cur = s1;
+//   const layers = room.walls.find((w) => w.label === label)?.layers ?? [];
+//   const spans = layers
+//     .map((l) => ({ from: Math.max(0, l.startHeight), to: l.endHeight > 0 ? Math.min(H, l.endHeight) : H, color: l.colorHex ?? plain }))
+//     .filter((s) => s.to > s.from);
+//   const cuts = Array.from(new Set([0, H, ...spans.flatMap((s) => [s.from, s.to])])).sort((a, b) => a - b);
+//   const bands: { y0: number; y1: number; color: string }[] = [];
+//   for (let i = 0; i < cuts.length - 1; i++) {
+//     const y0 = cuts[i], y1 = cuts[i + 1];
+//     const hit = [...spans].reverse().find((s) => s.from <= y0 && s.to >= y1);
+//     bands.push({ y0, y1, color: hit?.color ?? plain });
+//   }
+
+//   const pieces: { min: V3; max: V3 }[] = [];
+//   let cur = 0;
+//   for (const o of room.openings.filter((q) => q.wall === label).sort((p, q) => p.offset - q.offset)) {
+//     const s0 = Math.max(cur, o.offset), s1 = Math.min(f.len, o.offset + o.width);
+//     if (s1 <= s0) continue;
+//     if (s0 > cur) pieces.push(f.at(cur, s0, 0, H));
+//     const top = Math.min(H, o.sillHeight + o.height);
+//     if (o.sillHeight > 0) pieces.push(f.at(s0, s1, 0, o.sillHeight));
+//     if (top < H) pieces.push(f.at(s0, s1, top, H));
+//     cur = s1;
+//   }
+//   if (cur < f.len) pieces.push(f.at(cur, f.len, 0, H));
+
+//   const out: { min: V3; max: V3; color: string }[] = [];
+//   for (const p of pieces)
+//     for (const b of bands) {
+//       const lo = Math.max(p.min[1], b.y0), hi = Math.min(p.max[1], b.y1);
+//       if (hi > lo) out.push({ min: [p.min[0], lo, p.min[2]], max: [p.max[0], hi, p.max[2]], color: b.color });
 //     }
-//     if (cur < f.len) pieces.push(f.at(cur, f.len, 0, H));
-//     const out: { min: V3; max: V3; color: string }[] = [];
-//     for (const p of pieces) {
-//         if (p.max[1] <= tileTop) out.push({ ...p, color: low });
-//         else if (p.min[1] >= tileTop) out.push({ ...p, color: high });
-//         else {
-//             out.push({ min: p.min, max: [p.max[0], tileTop, p.max[2]], color: low });
-//             out.push({ min: [p.min[0], tileTop, p.min[2]], max: p.max, color: high });
-//         }
-//     }
-//     return out;
+//   return out;
 // }
 
-/** a wall as solid pieces around its holes, coloured band by band from its layers (last layer wins) */
+
+interface WallSurface { layerType: string; pattern?: string; color: string; origin: number } // origin: height where the layer starts
+const PLAIN_SURFACE: WallSurface = { layerType: "paint", color: "#e4dfd6", origin: 0 };
+
+/** a wall as solid pieces around its holes, band by band from its layers (last layer wins) */
 function wallBlocks(room: EditRoom, label: Wall) {
-  const f = wallAt(label, room.width, room.depth), H = room.height;
-  const plain = "#e4dfd6";
+    const f = wallAt(label, room.width, room.depth), H = room.height;
 
-  const layers = room.walls.find((w) => w.label === label)?.layers ?? [];
-  const spans = layers
-    .map((l) => ({ from: Math.max(0, l.startHeight), to: l.endHeight > 0 ? Math.min(H, l.endHeight) : H, color: l.colorHex ?? plain }))
-    .filter((s) => s.to > s.from);
-  const cuts = Array.from(new Set([0, H, ...spans.flatMap((s) => [s.from, s.to])])).sort((a, b) => a - b);
-  const bands: { y0: number; y1: number; color: string }[] = [];
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const y0 = cuts[i], y1 = cuts[i + 1];
-    const hit = [...spans].reverse().find((s) => s.from <= y0 && s.to >= y1);
-    bands.push({ y0, y1, color: hit?.color ?? plain });
-  }
-
-  const pieces: { min: V3; max: V3 }[] = [];
-  let cur = 0;
-  for (const o of room.openings.filter((q) => q.wall === label).sort((p, q) => p.offset - q.offset)) {
-    const s0 = Math.max(cur, o.offset), s1 = Math.min(f.len, o.offset + o.width);
-    if (s1 <= s0) continue;
-    if (s0 > cur) pieces.push(f.at(cur, s0, 0, H));
-    const top = Math.min(H, o.sillHeight + o.height);
-    if (o.sillHeight > 0) pieces.push(f.at(s0, s1, 0, o.sillHeight));
-    if (top < H) pieces.push(f.at(s0, s1, top, H));
-    cur = s1;
-  }
-  if (cur < f.len) pieces.push(f.at(cur, f.len, 0, H));
-
-  const out: { min: V3; max: V3; color: string }[] = [];
-  for (const p of pieces)
-    for (const b of bands) {
-      const lo = Math.max(p.min[1], b.y0), hi = Math.min(p.max[1], b.y1);
-      if (hi > lo) out.push({ min: [p.min[0], lo, p.min[2]], max: [p.max[0], hi, p.max[2]], color: b.color });
+    const layers = room.walls.find((w) => w.label === label)?.layers ?? [];
+    const spans = layers
+        .map((l) => ({
+            from: Math.max(0, l.startHeight),
+            to: l.endHeight > 0 ? Math.min(H, l.endHeight) : H,
+            surface: { layerType: l.layerType, pattern: l.pattern, color: l.colorHex ?? PLAIN_SURFACE.color, origin: Math.max(0, l.startHeight) } as WallSurface,
+        }))
+        .filter((s) => s.to > s.from);
+    const cuts = Array.from(new Set([0, H, ...spans.flatMap((s) => [s.from, s.to])])).sort((a, b) => a - b);
+    const bands: { y0: number; y1: number; surface: WallSurface }[] = [];
+    for (let i = 0; i < cuts.length - 1; i++) {
+        const y0 = cuts[i], y1 = cuts[i + 1];
+        const covering = [...spans].reverse().find((s) => s.from <= y0 && s.to >= y1);
+        bands.push({ y0, y1, surface: covering?.surface ?? PLAIN_SURFACE });
     }
-  return out;
+
+    const pieces: { min: V3; max: V3 }[] = [];
+    let cur = 0;
+    for (const o of room.openings.filter((q) => q.wall === label).sort((p, q) => p.offset - q.offset)) {
+        const s0 = Math.max(cur, o.offset), s1 = Math.min(f.len, o.offset + o.width);
+        if (s1 <= s0) continue;
+        if (s0 > cur) pieces.push(f.at(cur, s0, 0, H));
+        const top = Math.min(H, o.sillHeight + o.height);
+        if (o.sillHeight > 0) pieces.push(f.at(s0, s1, 0, o.sillHeight));
+        if (top < H) pieces.push(f.at(s0, s1, top, H));
+        cur = s1;
+    }
+    if (cur < f.len) pieces.push(f.at(cur, f.len, 0, H));
+
+    const out: { min: V3; max: V3; surface: WallSurface }[] = [];
+    for (const p of pieces)
+        for (const b of bands) {
+            const lo = Math.max(p.min[1], b.y0), hi = Math.min(p.max[1], b.y1);
+            if (hi > lo) out.push({ min: [p.min[0], lo, p.min[2]], max: [p.max[0], hi, p.max[2]], surface: b.surface });
+        }
+    return out;
 }
 
 /* ---------- one room ---------- */
 interface RoomMeshProps {
     room: EditRoom; index: number; detail: boolean; selectedId: string | null;
+    panorama: boolean
     onSelect: (id: string | null) => void; onOpenRoom: (i: number) => void; onItemDown: (id: string, pt: THREE.Vector3) => void;
 }
 
-function RoomMesh({ room, index, detail, selectedId, onSelect, onOpenRoom, onItemDown }: RoomMeshProps) {
+function RoomMesh({ room, index, detail, selectedId, panorama, onSelect, onOpenRoom, onItemDown }: RoomMeshProps) {
     const { width: w, depth: d, height: H } = room;
     const look: Look = { finish: room.finish, color: room.furnitureColor, top: room.countertop };
     const click = (id: string) => (detail ? (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); onSelect(id); } : undefined);
@@ -458,13 +335,24 @@ function RoomMesh({ room, index, detail, selectedId, onSelect, onOpenRoom, onIte
 
 
 
-            {(["A", "B", "C", "D"] as Wall[]).map((label) => {
+            {/* {(["A", "B", "C", "D"] as Wall[]).map((label) => {
                 const fade = detail && (label === "C" || label === "D"); // the two walls nearest the camera
                 return wallBlocks(room, label).map((p, n) => (
                     <Block key={`${label}${n}`} min={p.min} max={p.max} color={p.color} opacity={fade ? 0.15 : 1} ghost={fade}
                         highlight={selectedId === `wall:${label}`} onClick={click(`wall:${label}`)} />
                 ));
+            })} */}
+
+
+            {(["A", "B", "C", "D"] as Wall[]).map((label) => {
+                const fade = detail && !panorama &&  (label === "C" || label === "D"); // the two walls nearest the camera
+                return wallBlocks(room, label).map((p, n) => (
+                    <WallPiece key={`${label}${n}`} min={p.min} max={p.max} surface={p.surface} opacity={fade ? 0.15 : 1} ghost={fade}
+                        highlight={selectedId === `wall:${label}`} onClick={click(`wall:${label}`)} />
+                ));
             })}
+
+
 
             {room.openings.map((o) => {
                 if (o.kind === "arch") return null;
@@ -489,7 +377,7 @@ function RoomMesh({ room, index, detail, selectedId, onSelect, onOpenRoom, onIte
 
             {room.items.map((it) => (
                 <ItemMesh key={it.id} room={room} it={it} look={look} selected={selectedId === `item:${it.id}`}
-                    onDown={detail ? (e) => { e.stopPropagation(); onItemDown(it.id, e.point); } : undefined} />
+                    onDown={detail && !panorama  ? (e) => { e.stopPropagation(); onItemDown(it.id, e.point); } : undefined} />
             ))}
 
             {!detail && (
@@ -517,11 +405,12 @@ function CameraRig({ center, span, view, resetKey }: { center: V3; span: number;
 
 interface Props {
     rooms: EditRoom[]; openIndex: number | null; view: "3d" | "top"; selectedId: string | null;
+     panorama: boolean;
     onSelect: (id: string | null) => void; onOpenRoom: (i: number) => void;
     onDragStart: (id: string, px: number, pz: number) => void; onDragMove: (px: number, pz: number) => void; onDragEnd: () => void;
 }
 
-export default function StudioScene3D({ rooms, openIndex, view, selectedId, onSelect, onOpenRoom, onDragStart, onDragMove, onDragEnd }: Props) {
+export default function StudioScene3D({ rooms, openIndex, view, selectedId, panorama, onSelect, onOpenRoom, onDragStart, onDragMove, onDragEnd }: Props) {
     const room = openIndex === null ? null : rooms[openIndex];
     const { width, depth } = floorExtent(rooms);
     const [drag, setDrag] = useState<{ y: number } | null>(null);
@@ -533,6 +422,9 @@ export default function StudioScene3D({ rooms, openIndex, view, selectedId, onSe
         [rw, rd, rh, width, depth],
     );
     const span = rw && rd ? Math.max(rw, rd) * S : Math.max(width, depth) * S;
+
+    //  for panaroma
+    const standing = useMemo<V3>(() => [(rw ?? 0) * S / 2, 1.45, (rd ?? 0) * S / 2], [rw, rd]);
 
     const endDrag = () => { setDrag(null); onDragEnd(); };
     useEffect(() => {
@@ -562,11 +454,16 @@ export default function StudioScene3D({ rooms, openIndex, view, selectedId, onSe
 
             <directionalLight position={[8, 14, 6]} intensity={1.1} />
             <CameraRig center={center} span={span} view={view} resetKey={`${openIndex ?? "floor"}-${view}`} />
-            <OrbitControls makeDefault enabled={!drag} target={center} />
+            {/* <OrbitControls makeDefault enabled={!drag} target={center} /> */}
+
+{/*  for panaroma */}
+            <OrbitControls makeDefault enabled={!drag && !panorama} target={center} />
+{room && panorama && <PanoramaControls standingPosition={standing} />}
+
             {room ? (
-                <RoomMesh room={room} index={openIndex as number} detail selectedId={selectedId} onSelect={onSelect} onOpenRoom={onOpenRoom} onItemDown={itemDown} />
+                <RoomMesh room={room} index={openIndex as number} detail panorama={panorama} selectedId={selectedId} onSelect={onSelect} onOpenRoom={onOpenRoom} onItemDown={itemDown} />
             ) : (
-                rooms.map((r, i) => <RoomMesh key={r.id} room={r} index={i} detail={false} selectedId={null} onSelect={onSelect} onOpenRoom={onOpenRoom} onItemDown={itemDown} />)
+                rooms.map((r, i) => <RoomMesh key={r.id} room={r} index={i} detail={false} panorama={panorama}  selectedId={null} onSelect={onSelect} onOpenRoom={onOpenRoom} onItemDown={itemDown} />)
             )}
             {room && drag && (
                 <mesh position={[0, drag.y, 0]} rotation={[-Math.PI / 2, 0, 0]} onPointerMove={(e) => onDragMove(e.point.x / S, e.point.z / S)}>

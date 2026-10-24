@@ -8,6 +8,11 @@ type Swatch = [string, string];
 export type QuantityBasis = "fixed" | "wall_area" | "floor_area" | "run_length";
 export type PriceSource = "none" | "library" | "manual";
 
+export type Attributes = Record<string, unknown>;
+export type DataSource = "extracted" | "manual" | "edited";
+
+export interface PlanBox { page: number; x: number; y: number; width: number; height: number; scale?: number }
+
 /** A chosen material or part with its price and quantity. Money is in paise. */
 export interface PricedMaterial {
   materialId?: string;
@@ -35,6 +40,7 @@ export interface Accessory {
   attachedTo?: string;
   colorHex?: string;
   material?: PricedMaterial;
+  attributes?: Attributes;
 }
 
 /** One covering on a wall. endHeight 0 = up to the ceiling. */
@@ -46,12 +52,17 @@ export interface WallLayer {
   colorHex?: string;
   pattern?: string;
   material?: PricedMaterial;
+  attributes?: Attributes;
 }
 
 export interface RoomWall {
   id: string;
   label: Wall;
+    length?: number;
+  height?: number;
   layers: WallLayer[];      // bottom to top; empty = existing wall
+    attributes?: Attributes;
+
 }
 
 export const SHUT: Record<Shutter, string> = { std: "Standard", glass: "Glass", open: "Open" };
@@ -235,6 +246,7 @@ export interface Item {
   shutter?: Shutter;                  // unit options
   // accessories?: string[];
   accessories: Accessory[];
+  attributes?: Attributes;
   material?: PricedMaterial;
   height?: number; depth?: number; heightFromFloor?: number;           // size overrides
   shelfCount?: number; drawerCount?: number; hangingRod?: number; headboardHeight?: number;
@@ -246,7 +258,13 @@ export interface Item {
 
 export interface WallFin { finishType: string; color: string; pattern?: string; tiledHeight?: number }
 // export interface Opening { id: string; wall: Wall; kind: OpKind; offset: number; width: number; height: number; sillHeight: number; code: string; frameColor: string }
-export interface Opening { id: string; wall: Wall; kind: OpKind; offset: number; width: number; height: number; sillHeight: number; code: string; frameColor: string; material?: PricedMaterial }
+export interface Opening { 
+  id: string; wall: Wall; kind: OpKind; offset: number; 
+  width: number; height: number; sillHeight: number; 
+  code: string; frameColor: string; material?: PricedMaterial
+attributes?: Attributes;
+source?: DataSource; confidence?: number; estimated?: boolean; rawText?: string;
+}
 
 
 export interface EditRoom {
@@ -258,6 +276,10 @@ export interface EditRoom {
   carcass: string; finish: string; furnitureColor: string; countertop: string; // furniture materials, for the whole room
   furnitureMaterial?: PricedMaterial; countertopMaterial?: PricedMaterial;
   floorFinish: string; floorColor: string; floorMaterial?: PricedMaterial;
+
+  zone?: "room" | "non_room"; include?: boolean; notes?: string; planBox?: PlanBox;
+source?: DataSource; confidence?: number; estimated?: boolean; rawText?: string;
+attributes?: Attributes;
 }
 
 /** the unit with this item's own height, depth, shelves and so on applied */

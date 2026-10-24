@@ -216,6 +216,7 @@ export const PERMISSION_MAPPING: Record<string, string | string[]> = {
   INSTAGRAMLEAD: "leadmodule",
   WHATSAPPLEAD: "leadmodule",
   METALEAD: "leadmodule",
+  METAADSETTING: "leadmodule",
   VERTICALLIVINGCONFIG: "leadmodule",
 
   RATECONIGPRESALES: "presalesmaterialrateconfig", // Add this line!
@@ -276,6 +277,7 @@ export const getProjectPaths = (organizationId: string | undefined): Record<stri
     COSTCALCULATIONLEADFORM: `/organizations/${organizationId}/projects/publiccostcalculation`,
     INSTAGRAMLEAD: `/organizations/${organizationId}/projects/instagram-leads`,
     METALEAD: `/organizations/${organizationId}/projects/meta-leads`,
+    METAADSETTING: `/organizations/${organizationId}/projects/meta-ad-account`,
 
     WHATSAPPLEAD: `/organizations/${organizationId}/projects/whatsapp-leads`,
     VERTICALLIVINGCONFIG: `/organizations/${organizationId}/projects/vertical-living-configuration`,
@@ -386,7 +388,7 @@ const Projects: React.FC<ProjectType> = ({ projectId, setProjectId }) => {
 
   // If NOT the special org → remove LEADCOLLECTION
   if (organizationId !== "684a57015e439b678e8f6918") {
-    allowedKeys = allowedKeys.filter(key => key !== "LEADCOLLECTION" && key !== "COSTCALCULATIONLEADFORM" && key !== "INSTAGRAMLEAD" && key !== "WHATSAPPLEAD" && key !== "METALEAD" && key !== "VERTICALLIVINGCONFIG");
+    allowedKeys = allowedKeys.filter(key => key !== "LEADCOLLECTION" && key !== "COSTCALCULATIONLEADFORM" && key !== "INSTAGRAMLEAD" && key !== "WHATSAPPLEAD" && key !== "METALEAD" &&  key !== "METAADSETTING"  && key !== "VERTICALLIVINGCONFIG");
   }
   // =========================================================
   // 4. CONSTRUCT INITIAL SIDEBAR OBJECTS
@@ -463,7 +465,7 @@ const Projects: React.FC<ProjectType> = ({ projectId, setProjectId }) => {
     {
       id: "LEAD_COLLECTION",
       label: "Lead Collection",
-      keys: ["LEADCOLLECTION", "COSTCALCULATIONLEADFORM", "INSTAGRAMLEAD", "WHATSAPPLEAD", "METALEAD", "VERTICALLIVINGCONFIG"]
+      keys: ["LEADCOLLECTION", "COSTCALCULATIONLEADFORM", "INSTAGRAMLEAD", "WHATSAPPLEAD", "METALEAD", "METAADSETTING", "VERTICALLIVINGCONFIG"]
 
     },
     {

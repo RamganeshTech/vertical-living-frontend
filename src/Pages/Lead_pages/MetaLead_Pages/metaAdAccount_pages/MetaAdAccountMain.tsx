@@ -1,11 +1,14 @@
 import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import {
-  useGetAllMetaAdAccounts,
+  // useGetAllMetaAdAccounts,
   useUpsertMetaAdAccount,
-  useDeleteMetaAdAccount,
+  // useDeleteMetaAdAccount,
   type MetaAdAccountPayload,
   type MetaAdAccountResponse,
+  useGetMetaAdAccountsByOrgId,
+  useDeleteMetaAdAccountByOrgId,
 } from "../../../../apiList/marketing_api/lead_api/metaAdAccountApi"; // TODO: adjust to the real path of your hooks file
+import { useParams } from "react-router-dom";
 
 // Keep in sync with MAX_META_AD_ACCOUNTS_PER_ORG on the server.
 const MAX_ACCOUNTS = 2;
@@ -31,11 +34,10 @@ const formatDate = (value?: string) =>
 
 const TokenBadge = ({ label, isSet }: { label: string; isSet: boolean }) => (
   <span
-    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
-      isSet
-        ? "bg-action-primary/10 text-action-primary border-action-primary/30"
-        : "bg-action-danger/10 text-action-danger border-action-danger/30"
-    }`}
+    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${isSet
+      ? "bg-action-primary/10 text-action-primary border-action-primary/30"
+      : "bg-action-danger/10 text-action-danger border-action-danger/30"
+      }`}
   >
     <i className={`fas ${isSet ? "fa-check-circle" : "fa-exclamation-circle"}`}></i>
     {label}
@@ -416,9 +418,20 @@ const DeleteConfirmModal = ({
 // ============================================================
 
 const MetaAdAccountMain = () => {
-  const { data, isLoading, isError, error, refetch } = useGetAllMetaAdAccounts();
+  const { organizationId } = useParams()
+  // const { data, isLoading, isError, error, refetch } = useGetAllMetaAdAccounts();
+
+  const {
+    data,
+    isLoading,
+    error,
+    isError,
+    refetch
+  } = useGetMetaAdAccountsByOrgId(organizationId);
   const upsertMutation = useUpsertMetaAdAccount();
-  const deleteMutation = useDeleteMetaAdAccount();
+  const deleteMutation = useDeleteMetaAdAccountByOrgId(
+    organizationId!
+  );
 
   const accounts = data ?? [];
   const limitReached = accounts.length >= MAX_ACCOUNTS;
@@ -438,7 +451,14 @@ const MetaAdAccountMain = () => {
 
   const handleSave = async (payload: MetaAdAccountPayload) => {
     try {
-      await upsertMutation.mutateAsync({ payload, id: modal.account?._id });
+      // await upsertMutation.mutateAsync({ payload, id: modal.account?._id });
+      await upsertMutation.mutateAsync({
+        payload: {
+          ...payload,
+          organizationId,
+        },
+        id: modal.account?._id,
+      });
       closeModal();
     } catch {
       // the error is shown in the modal via upsertMutation.error
@@ -450,10 +470,24 @@ const MetaAdAccountMain = () => {
     setDeleteTarget(account);
   };
 
+  // const handleDelete = async () => {
+  //   if (!deleteTarget) return;
+  //   try {
+  //     await deleteMutation.mutateAsync({ id: deleteTarget._id });
+  //     setDeleteTarget(null);
+  //   } catch {
+  //     // the error is shown in the modal via deleteMutation.error
+  //   }
+  // };
+
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || !organizationId) return;
+
     try {
-      await deleteMutation.mutateAsync({ id: deleteTarget._id });
+      await deleteMutation.mutateAsync({
+        id: deleteTarget._id,
+      });
+
       setDeleteTarget(null);
     } catch {
       // the error is shown in the modal via deleteMutation.error

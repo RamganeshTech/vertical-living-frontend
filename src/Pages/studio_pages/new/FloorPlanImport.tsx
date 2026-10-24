@@ -486,12 +486,14 @@ import {
   assignOpenings, darkGrid, fitRooms, openingsFromText, opSpec, parseLen, readPix, roomsFromText, scaleFromPins,
   type Box, type OpKind, type OpLegend, type OpTag, type PlanRoom, type RoomOpening, type Unit,
 } from "./planReader";
-import { formatLength, getErrorMessage, humanize } from "../StudioTypes";
-import { useParams } from "react-router-dom";
-import { useCreateStudio } from "../../../apiList/studios_api/studiosApi";
+import { formatLength,  humanize } from "../StudioTypes";
+
+// import { useParams } from "react-router-dom";
 import { buildCreatePayload } from "./studioPayload";
 import { buildScene } from "./studioScene";
-import { toast } from "../../../utils/toast";
+import type { UploadfloorAndExtractStudioPayload } from "../../../apiList/studios_api/studiosApi";
+// import { toast } from "../../../utils/toast";
+// import { useUploadFloorAndExtractStudio } from "../../../apiList/studios_api/studiosApi";
 
 export interface ImportRoom extends PlanRoom {
   openings: RoomOpening[]; // empty when "Add doors and windows" is unchecked
@@ -500,13 +502,19 @@ export interface ImportRoom extends PlanRoom {
 export interface ImportResult {
   rooms: ImportRoom[];    // only the checked rooms
   mmPerPixel: number;
-  addOpenings: boolean;   // checkbox: add doors and windows found on the plan
-  addFurniture: boolean;  // checkbox: start each room with suggested furniture, trimmed to fit
+  addOpenings: boolean;
+  addFurniture: boolean;
+}
+
+/** what onConfirm hands to the upload hook */
+export interface ImportSubmit {
+  file: File;
+  payload: UploadfloorAndExtractStudioPayload
 }
 
 interface Props {
   onClose: () => void;
-  onConfirm: (result: ImportResult) => void;
+  onConfirm: (result: ImportSubmit) => void | Promise<void>;
 }
 
 const BLUE = { stroke: "#2563eb", fill: "rgba(37,99,235,0.12)" };
@@ -580,10 +588,13 @@ export default function FloorPlanImport({ onClose, onConfirm }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const pixRef = useRef<ReturnType<typeof readPix> | null>(null);
+  const fileRef = useRef<File | null>(null);
 
-  const { organizationId } = useParams();
-  const { mutateAsync: createStudio, isPending } = useCreateStudio();
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
+  // const { mutateAsync: createStudio, isPending } = useUploadFloorAndExtractStudio();
+  // const { organizationId } = useParams();
+  const [submitting, setSubmitting] = useState(false);
+  // const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const [fileName, setFileName] = useState("");
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -603,10 +614,10 @@ export default function FloorPlanImport({ onClose, onConfirm }: Props) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !isPending && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" &&  onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, isPending]);
+  }, [onClose]);
 
   // useEffect(() => {
   //   const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -638,7 +649,8 @@ export default function FloorPlanImport({ onClose, onConfirm }: Props) {
     setDraw(false);
     pixRef.current = null;
     setFileName(file.name);
-    setSelectedFile(file);
+    // setSelectedFile(file);
+    fileRef.current = file;
     try {
       const { items, width, height, canvas } = await readPlanPage(file);
       const target = canvasRef.current!;
@@ -806,34 +818,30 @@ export default function FloorPlanImport({ onClose, onConfirm }: Props) {
   const chosenCount = rooms.filter((r) => r.selected && r.width >= 900 && r.depth >= 900).length;
 
 
-  // const confirm = () => {
-  //   const list: ImportRoom[] = rooms.flatMap((r, i) =>
-  //     // r.on && r.w >= 900 && r.d >= 900 ? [{ ...r, openings: addOpenings ? assigned.get(i) ?? [] : [] }] : [],
-  //     r.selected && r.width >= 900 && r.depth >= 900 ? [{ ...r, openings: addOpenings ? assigned.get(i) ?? [] : [] }] : [],
-  //   );
-  //   onConfirm({ rooms: list, mmPerPixel: mmpp, addOpenings, addFurniture });
-  // };
+
 
   const confirm = async () => {
-    if (!selectedFile || !organizationId) return;
+  const file = fileRef.current;
+  if (!file || submitting) return;
 
-    const list: ImportRoom[] = rooms.flatMap((r, i) =>
-      r.selected && r.width >= 900 && r.depth >= 900 ? [{ ...r, openings: addOpenings ? assigned.get(i) ?? [] : [] }] : [],
-    );
-    const result: ImportResult = { rooms: list, mmPerPixel: mmpp, addOpenings, addFurniture };
+  const list: ImportRoom[] = rooms.flatMap((r, i) =>
+    r.selected && r.width >= 900 && r.depth >= 900
+      ? [{ ...r, openings: addOpenings ? assigned.get(i) ?? [] : [] }]
+      : [],
+  );
 
-    try {
-      await createStudio({
-        file: selectedFile,
-        organizationId,
-        payload: buildCreatePayload(result, buildScene(result)),
-      });
-      toast({ title: "Studio created", description: "Floor plan uploaded and rooms saved." });
-      onConfirm(result);
-    } catch (error) {
-      toast({ variant: "destructive", title: "Could not create the studio", description: getErrorMessage(error) });
-    }
-  };
+  const result: ImportResult = { rooms: list, mmPerPixel: mmpp, addOpenings, addFurniture };
+
+  setSubmitting(true);
+  try {
+    await onConfirm({
+      file,
+      payload: buildCreatePayload(result, buildScene(result)), // same payload as the old create flow
+    });
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   const k = size ? Math.max(size.w, size.h) / 1000 : 1;
 
@@ -1101,14 +1109,24 @@ export default function FloorPlanImport({ onClose, onConfirm }: Props) {
                 Create {chosenCount} room{chosenCount === 1 ? "" : "s"}
               </button> */}
 
-              <button
+              {/* <button
                 type="button"
                 disabled={chosenCount === 0 || !selectedFile || isPending}
                 onClick={confirm}
                 className="w-full rounded-lg bg-orange-500 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
               >
                 {isPending ? "Saving..." : `Create ${chosenCount} room${chosenCount === 1 ? "" : "s"}`}
+              </button> */}
+
+              <button
+                type="button"
+                disabled={chosenCount === 0 || submitting}
+                onClick={confirm}
+                className="w-full rounded-lg bg-orange-500 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
+              >
+                {submitting ? "Saving..." : `Create ${chosenCount} room${chosenCount === 1 ? "" : "s"}`}
               </button>
+
             </div>
           </div>
         </div>

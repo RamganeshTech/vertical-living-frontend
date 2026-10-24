@@ -2,39 +2,11 @@ import { type AxiosInstance } from "axios";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import useGetRole from "../../Hooks/useGetRole";
 import { getApiForRole } from "../../utils/roleCheck";
-import type { Studio, StudioStatus } from "../../Pages/studio_pages/StudioTypes";
+import type {  Studio, StudioRoom, StudioStatus } from "../../Pages/studio_pages/StudioTypes";
 
-interface ExtractFloorPlanPayload {
-  file: File;
-  organizationId: string;
-  fieldName?: string; // Defaults to "file" or custom field like "floorPlan"
-  api: AxiosInstance;
-  onUploadProgress?: (progressEvent: any) => void;
-}
 
-export const extractFloorPlanApi = async ({
-  file,
-  organizationId,
-  fieldName = "file",
-  api,
-  onUploadProgress,
-}: ExtractFloorPlanPayload) => {
-  const formData = new FormData();
-  formData.append(fieldName, file);
 
-  const { data } = await api.post(`/studios/${organizationId}/save`, formData, {
-    headers: {
-      "Content-Type": "multipart/form-data",
-    },
-    onUploadProgress,
-  });
 
-  if (!data.ok) {
-    throw new Error(data.message || "Failed to extract floor plan");
-  }
-
-  return data.data;
-};
 
 
 
@@ -150,50 +122,6 @@ export const deleteStudioApi = async ({
 
 
 const ALLOWED_STUDIO_ROLES = ["owner", "staff", "CTO"];
-
-interface UseExtractFloorPlanParams {
-  file: File;
-  organizationId: string
-  fieldName?: string;
-  onUploadProgress?: (progressEvent: any) => void;
-}
-
-export const useExtractFloorPlan = () => {
-  const queryClient = useQueryClient();
-  const { role } = useGetRole();
-  const api = getApiForRole(role!);
-
-  return useMutation({
-    mutationFn: async ({
-      file,
-      organizationId,
-      fieldName = "file",
-      onUploadProgress,
-    }: UseExtractFloorPlanParams) => {
-      if (!role || !ALLOWED_STUDIO_ROLES.includes(role)) {
-        throw new Error("Not allowed to make this API call");
-      }
-      if (!api) {
-        throw new Error("API instance not found for role");
-      }
-
-      return await extractFloorPlanApi({
-        file,
-        organizationId,
-        fieldName,
-        api,
-        onUploadProgress,
-      });
-    },
-    onSuccess: (_data) => {
-      // Invalidate relevant studio queries if applicable
-      queryClient.invalidateQueries({
-        queryKey: ["studios", "floorPlans"],
-      });
-    },
-  });
-};
-
 
 
 
@@ -336,61 +264,91 @@ export const useDeleteStudio = () => {
 
 
 
-export interface CreateStudioPayload {
-  name?: string;
-  projectId?: string;
+// removes `_id` at every nesting level (walls > layers, items > accessories, ...)
+// type StripId<T> = T extends (infer U)[]
+//   ? StripId<U>[]
+//   : T extends object
+//   ? { [K in keyof T as K extends "_id" ? never : K]: StripId<T[K]> }
+//   : T;
+
+type WithOptionalId<T> = T extends (infer U)[]
+  ? WithOptionalId<U>[]
+  : T extends object
+  ? { [K in keyof T as K extends "_id" ? never : K]: WithOptionalId<T[K]> } &
+      ("_id" extends keyof T ? { _id?: string } : unknown)
+  : T;
+
+
+export type StudioRoomPayload = WithOptionalId<Omit<StudioRoom, "attributes">> & {
+  attributes?: StudioRoom["attributes"];
+};
+
+
+// // what the client sends: the saved shape minus what the server creates or fills in
+// export type StudioRoomPayload = Omit<
+//   StudioRoom,
+//   "_id" | "rawText" | "notes" | "attributes" | "walls" | "openings" | "items"
+// > & {
+//   attributes?: StudioRoom["attributes"];
+//   walls: Omit<SavedWall, "_id">[];
+//   openings: Omit<SavedOpening, "_id">[];
+//   items: Omit<SavedItem, "_id">[];
+// };
+
+
+export interface UploadfloorAndExtractStudioPayload {
   mmPerPixel?: number;
   importOptions?: { addOpenings?: boolean; addFurniture?: boolean };
-  rooms?: unknown;
+  rooms?: StudioRoomPayload[];
 }
 
-export interface CreateStudioApiParams {
+export interface UploadfloorAndExtractStudioApiParams {
   file: File;
   organizationId: string;
-  payload: CreateStudioPayload;
+  studioId: string;
+  payload: UploadfloorAndExtractStudioPayload;
   fieldName?: string; // Multer expects "file" by default
   api: AxiosInstance;
   onUploadProgress?: (progressEvent: any) => void;
 }
 
-export const createStudioApi = async ({
+export const uploadFloorAndExtractStudioApi = async ({
   file,
   organizationId,
+  studioId,
   payload,
   fieldName = "file",
   api,
   onUploadProgress,
-}: CreateStudioApiParams) => {
+}: UploadfloorAndExtractStudioApiParams) => {
   const formData = new FormData();
   formData.append(fieldName, file);
   // Backend expects `req.body.payload` to be a valid JSON string
   formData.append("payload", JSON.stringify(payload));
 
-  // const { data } = await api.post(`/studios/${organizationId}/create`, formData, {
-  //   headers: {
-  //     "Content-Type": "multipart/form-data",
-  //   },
-  //   onUploadProgress,
-  // });
-
-  const { data } = await api.post(`/studios/${organizationId}/create`, formData, { onUploadProgress });
+  const { data } = await api.put(
+    `/studios/${organizationId}/${studioId}/upload-floor-plan`,
+    formData,
+    { onUploadProgress }
+  );
 
   if (!data.ok) {
-    throw new Error(data.message || "Failed to create studio");
+    throw new Error(data.message || "Failed to save the floor plan");
   }
 
   return data.data;
 };
 
-export interface UseCreateStudioParams {
+export interface UseUploadFloorAndExtractStudioParams {
   file: File;
   organizationId: string;
-  payload: CreateStudioPayload;
+  studioId: string;
+  payload: UploadfloorAndExtractStudioPayload;
   fieldName?: string;
   onUploadProgress?: (progressEvent: any) => void;
 }
 
-export const useCreateStudio = () => {
+export const useUploadFloorAndExtractStudio = () => {
   const queryClient = useQueryClient();
   const { role } = useGetRole();
   const api = getApiForRole(role!);
@@ -399,10 +357,11 @@ export const useCreateStudio = () => {
     mutationFn: async ({
       file,
       organizationId,
+      studioId,
       payload,
       fieldName = "file",
       onUploadProgress,
-    }: UseCreateStudioParams) => {
+    }: UseUploadFloorAndExtractStudioParams) => {
       if (!role || !ALLOWED_STUDIO_ROLES.includes(role)) {
         throw new Error("Not allowed to make this API call");
       }
@@ -410,9 +369,10 @@ export const useCreateStudio = () => {
         throw new Error("API instance not found for role");
       }
 
-      return await createStudioApi({
+      return await uploadFloorAndExtractStudioApi({
         file,
         organizationId,
+        studioId,
         payload,
         fieldName,
         api,
@@ -420,13 +380,220 @@ export const useCreateStudio = () => {
       });
     },
     onSuccess: (_data, variables) => {
-      // Invalidate studio caches for the organization
-      queryClient.invalidateQueries({
-        queryKey: ["studios", variables.organizationId],
+      queryClient.invalidateQueries({ queryKey: ["studios", "list",  variables.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["studios", "detail", variables.organizationId,  variables.studioId] });
+      // add your single-studio query key here too if it differs, e.g.:
+    },
+  });
+};
+
+
+interface CreateStudioPayload {
+  organizationId: string;
+  projectId?: string;
+  quoteName: string;
+  api: AxiosInstance;
+}
+
+export const createStudioApi = async ({
+  organizationId,
+  projectId,
+  quoteName,
+  api,
+}: CreateStudioPayload) => {
+  const { data } = await api.post(
+    `/studios/${organizationId}/create`,
+    {
+      ...(projectId && { projectId }),
+      quoteName,
+    }
+  );
+
+  if (!data.ok) {
+    throw new Error(data.message || "Failed to create studio");
+  }
+
+  return data.data;
+};
+
+
+interface UseCreateStudioParams {
+  organizationId: string;
+  projectId?: string;
+  quoteName: string;
+}
+
+//  used for the first time so we have ot use this 
+export const useCreateStudio = () => {
+  const queryClient = useQueryClient();
+  const { role } = useGetRole();
+  const api = getApiForRole(role!);
+
+  return useMutation({
+    mutationFn: async ({
+      organizationId,
+      projectId,
+      quoteName,
+    }: UseCreateStudioParams) => {
+      if (!role || !ALLOWED_STUDIO_ROLES.includes(role)) {
+        throw new Error("Not allowed to make this API call");
+      }
+
+      if (!api) {
+        throw new Error("API instance not found for role");
+      }
+
+      return await createStudioApi({
+        organizationId,
+        projectId,
+        quoteName,
+        api,
       });
+    },
+
+    onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["studios"],
       });
+    },
+  });
+};
+
+
+interface UpdateStudioPayload {
+  organizationId: string;
+  studioId: string;
+  name?: string;
+  projectId?: string | null;
+  api: AxiosInstance;
+}
+
+export const updateStudioApi = async ({
+  organizationId,
+  studioId,
+  name,
+  projectId,
+  api,
+}: UpdateStudioPayload) => {
+  const { data } = await api.patch(
+    `/studios/${organizationId}/${studioId}`,
+    {
+      ...(name !== undefined && { name }),
+      ...(projectId !== undefined && { projectId }),
+    }
+  );
+
+  if (!data.ok) {
+    throw new Error(data.message || "Failed to update studio");
+  }
+
+  return data.data;
+};
+
+
+interface UseUpdateStudioParams {
+  organizationId: string;
+  studioId: string;
+  name?: string;
+  projectId?: string | null;
+}
+
+export const useUpdateStudio = () => {
+  const queryClient = useQueryClient();
+  const { role } = useGetRole();
+  const api = getApiForRole(role!);
+
+  return useMutation({
+    mutationFn: async ({
+      organizationId,
+      studioId,
+      name,
+      projectId,
+    }: UseUpdateStudioParams) => {
+      if (!role || !ALLOWED_STUDIO_ROLES.includes(role)) {
+        throw new Error("Not allowed to make this API call");
+      }
+
+      if (!api) {
+        throw new Error("API instance not found for role");
+      }
+
+      if (name === undefined && projectId === undefined) {
+        throw new Error("Provide name or projectId to update");
+      }
+
+      return await updateStudioApi({
+        organizationId,
+        studioId,
+        name,
+        projectId,
+        api,
+      });
+    },
+
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["studios"],
+      });
+    },
+  });
+};
+
+
+
+
+//  UPDATE ALL THE STUDIO DATA HOOK
+
+export interface UpdateStudioContentPayload {
+  rooms: StudioRoomPayload[];             // the complete rooms array, every time
+  defaults?: { ceilingHeight?: number };
+  version?: number;                       // the studio.version the editor loaded
+}
+
+export interface UpdateStudioContentApiParams {
+  organizationId: string;
+  studioId: string;
+  payload: UpdateStudioContentPayload;
+  api: AxiosInstance;
+}
+
+export const updateStudioContentApi = async ({ organizationId, studioId, payload, api }: UpdateStudioContentApiParams) => {
+  const { data } = await api.put(`/studios/${organizationId}/${studioId}/update`, payload);
+
+  if (!data.ok) {
+    throw new Error(data.message || "Failed to save the studio");
+  }
+
+  return data.data; // the saved studio, including the new version
+};
+
+export interface UseUpdateStudioContentParams {
+  organizationId: string;
+  studioId: string;
+  payload: UpdateStudioContentPayload;
+}
+
+export const useUpdateStudioContent = () => {
+  const queryClient = useQueryClient();
+  const { role } = useGetRole();
+  const api = getApiForRole(role!);
+
+  return useMutation({
+    mutationFn: async ({ organizationId, studioId, payload }: UseUpdateStudioContentParams) => {
+      if (!role || !ALLOWED_STUDIO_ROLES.includes(role)) {
+        throw new Error("Not allowed to make this API call");
+      }
+      if (!api) {
+        throw new Error("API instance not found for role");
+      }
+
+      return await updateStudioContentApi({ organizationId, studioId, payload, api });
+    },
+    onSuccess: (saved, variables) => {
+      // put the saved studio straight into the cache so `version` is current for the next save.
+      // Not invalidating the detail query on purpose: a refetch would rebuild the editor and reset the camera and selection.
+      queryClient.setQueryData(["studios", "detail", variables.organizationId, variables.studioId], saved);
+      queryClient.invalidateQueries({ queryKey: ["studios", "list", variables.organizationId] });
     },
   });
 };

@@ -1,4 +1,5 @@
-import axios from "axios";
+// import axios from "axios";
+import type { Attributes, PlanBox } from "./new/studioCatalog";
 
 /* ---------- API response (what extractFloorPlan returns in data) ---------- */
 export type StudioStatus = "" | "draft" | "in_review" | "confirmed" | "archived"
@@ -19,72 +20,6 @@ export interface Size {
   height?: number;
 }
 
-// interface ExtractionMeta {
-//   source: "extracted" | "manual" | "edited";
-//   confidence?: number;
-//   estimated: boolean;
-//   rawText?: string;
-// }
-
-// export interface StudioWall {
-//   _id: string;
-//   label: WallLabel;
-//   length?: number;
-//   height?: number;
-//   appearance: Appearance;
-// }
-
-// export interface StudioOpening extends ExtractionMeta {
-//   _id: string;
-//   kind: string;
-//   tag?: string;
-//   wallLabel?: WallLabel;
-//   width?: number;
-//   height?: number;
-//   sill?: number;
-//   offset?: number;
-//   appearance: Appearance;
-// }
-
-// export interface StudioObject extends ExtractionMeta {
-//   _id: string;
-//   category: string;
-//   label?: string;
-//   wallLabel?: WallLabel;
-//   alignment?: Alignment;
-//   positionX?: number;
-//   positionY?: number;
-//   rotationDeg: number;
-//   size: Size;
-//   appearance: Appearance;
-// }
-
-// export interface StudioRoom extends ExtractionMeta {
-//   _id: string;
-//   name: string;
-//   type: string;
-//   zone: "room" | "non_room";
-//   include: boolean;
-//   width?: number;
-//   depth?: number;
-//   height?: number;
-//   isRectangular: boolean;
-//   walls: StudioWall[];
-//   openings: StudioOpening[];
-//   objects: StudioObject[];
-//   floor: Appearance;
-//   ceiling: Appearance;
-// }
-
-// export interface Studio {
-//   _id: string;
-//   name: string;
-//   status: string;
-//   floorPlan?: { _id: string; type: string; url: string; originalName?: string };
-//   extraction?: { model: string; warnings: string[]; extractedAt: string };
-//   defaults: { ceilingHeight: number };
-//   rooms: StudioRoom[];
-// }
 
 export interface SavedMaterial {
   materialId?: string;
@@ -133,6 +68,7 @@ export interface SavedWall {
   length?: number;
   height?: number;
   layers: SavedLayer[];
+  
   attributes?: SavedAttributes;
 }
 
@@ -184,6 +120,9 @@ export interface StudioRoom {
   kind: string;
   zone: "room" | "non_room";
   include: boolean;
+    planBox?: PlanBox;        // <- add this
+    
+
   notes?: string;
   width: number;
   depth: number;
@@ -206,12 +145,17 @@ export interface StudioRoom {
   confidence?: number;
   estimated: boolean;
   rawText?: string;
+  attributes:Attributes
 }
 
 export interface Studio {
   _id: string;
-  name: string;
+  // name: string;
   status: StudioStatus;
+    version: number;
+
+  quoteNo: string;
+  quoteName: string;
   floorPlan?: { _id: string; type: "image" | "pdf"; url: string; originalName?: string };
   extraction?: { model: string; warnings: string[]; extractedAt: string; mmPerPixel?: number };
   defaults: { ceilingHeight: number };
@@ -256,13 +200,13 @@ export const humanize = (value: string): string => {
 export const needsCheck = (item: { estimated: boolean; confidence?: number }): boolean =>
   item.estimated || (item.confidence ?? 1) < 0.7;
 
-/** The backend sends { ok: false, message } on errors, axios hides it in response.data. */
-export const getErrorMessage = (error: unknown): string => {
-  if (axios.isAxiosError(error)) {
-    const message = (error.response?.data as { message?: string } | undefined)?.message;
-    if (message) return message;
-    if (error.code === "ECONNABORTED") return "Reading the plan took too long. Please try again.";
-    return error.message;
-  }
-  return error instanceof Error ? error.message : "Something went wrong";
-};
+// /** The backend sends { ok: false, message } on errors, axios hides it in response.data. */
+// export const getErrorMessage = (error: unknown): string => {
+//   if (axios.isAxiosError(error)) {
+//     const message = (error.response?.data as { message?: string } | undefined)?.message;
+//     if (message) return message;
+//     if (error.code === "ECONNABORTED") return "Reading the plan took too long. Please try again.";
+//     return error.message;
+//   }
+//   return error instanceof Error ? error.message : "Something went wrong";
+// };

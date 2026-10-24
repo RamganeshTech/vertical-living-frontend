@@ -8,10 +8,10 @@ import { getApiForRole } from "../../../utils/roleCheck";
 
 const allowedRoles = ["owner", "CTO", "staff"];
 
-
 export interface MetaAdAccountPayload {
   id?: string;
-  accountName?:string
+  organizationId?: string;
+  accountName?: string;
   facebookPageId?: string | null;
   metaAdAccountId?: string | null;
   metaDatasetId?: string | null;
@@ -58,6 +58,48 @@ export const fetchMetaAdAccountById = async ({
   const { data } = await api.get(`${BASE_URL}/${id}`);
   if (!data.ok) throw new Error(data.message || "Failed to fetch Meta ad account");
   return data.data;
+};
+
+// GET /v1/lead/meta-setting/get-by-org/:organizationId
+export const fetchMetaAdAccountsByOrgId = async ({
+  api,
+  organizationId,
+}: {
+  api: AxiosInstance;
+  organizationId: string;
+}): Promise<MetaAdAccountResponse[]> => {
+  const { data } = await api.get(
+    `${BASE_URL}/get-by-org/${organizationId}`
+  );
+
+  if (!data.ok) {
+    throw new Error(data.message || "Failed to fetch Meta ad accounts");
+  }
+
+  // The backend should return an array because an organization can have
+  // two Meta ad accounts.
+  return data.data;
+};
+
+// DELETE /v1/lead/meta-setting/delete-by-org/:organizationId/:id
+export const deleteMetaAdAccountByOrgIdApi = async ({
+  api,
+  organizationId,
+  id,
+}: {
+  api: AxiosInstance;
+  organizationId: string;
+  id: string;
+}): Promise<{ message: string }> => {
+  const { data } = await api.delete(
+    `${BASE_URL}/delete-by-org/${organizationId}/${id}`
+  );
+
+  if (!data.ok) {
+    throw new Error(data.message || "Failed to delete Meta ad account");
+  }
+
+  return data;
 };
 
 // PUT /v1/lead/meta-setting (upsert by metaAdAccountId) OR PUT /v1/lead/meta-setting/:id (update specific record)
@@ -152,6 +194,71 @@ export const useUpsertMetaAdAccount = () => {
       if (targetId) {
         queryClient.invalidateQueries({ queryKey: ["metaAdAccount", targetId] });
       }
+    },
+  });
+};
+
+
+export const useGetMetaAdAccountsByOrgId = (organizationId?: string) => {
+  const { role } = useGetRole();
+  const api = getApiForRole(role!);
+
+  return useQuery({
+    queryKey: ["metaAdAccounts", organizationId],
+    queryFn: async () => {
+      if (!role || !allowedRoles.includes(role)) {
+        throw new Error("Not allowed to make this API call");
+      }
+
+      if (!api) {
+        throw new Error("API instance not found for role");
+      }
+
+      if (!organizationId) {
+        throw new Error("Organization ID is required");
+      }
+
+      return fetchMetaAdAccountsByOrgId({ api, organizationId });
+    },
+    enabled:
+      !!api &&
+      !!role &&
+      allowedRoles.includes(role) &&
+      !!organizationId,
+  });
+};
+
+export const useDeleteMetaAdAccountByOrgId = (
+  organizationId: string
+) => {
+  const queryClient = useQueryClient();
+  const { role } = useGetRole();
+  const api = getApiForRole(role!);
+
+  return useMutation({
+    mutationFn: async ({ id }: { id: string }) => {
+      if (!role || !allowedRoles.includes(role)) {
+        throw new Error("Not allowed to make this API call");
+      }
+
+      if (!api) {
+        throw new Error("API instance not found for role");
+      }
+
+      return deleteMetaAdAccountByOrgIdApi({
+        api,
+        organizationId,
+        id,
+      });
+    },
+    onSuccess: async (_, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: ["metaAdAccounts"],
+      });
+
+      queryClient.removeQueries({
+        queryKey: ["metaAdAccount", variables.id],
+      });
     },
   });
 };

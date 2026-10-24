@@ -178,7 +178,7 @@
 
 //  SECOND VERSION
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FiArrowLeft } from "react-icons/fi";
 // import type { ImportResult } from "./FloorPlanImport";
 import type { OpKind, Wall } from "./planReader";
@@ -193,7 +193,9 @@ import {
     type EditRoom, type Item, type Opening,
     type WallLayer,
 } from "./studioCatalog";
-import { formatLength, humanize } from "../StudioTypes";
+import { formatLength, humanize, type Studio } from "../StudioTypes";
+import type { StudioRoomPayload } from "../../../apiList/studios_api/studiosApi";
+import { editRoomsToPayload, studioToEditRooms } from "./studioMapper";
 
 type SetRoom = (fn: (r: EditRoom) => EditRoom) => void;
 type Swatch = [string, string];
@@ -339,7 +341,7 @@ function ItemEditor({ room, it, setRoom, onSelect }: EP) {
             type, shutter: TYPES[type].defaults?.shutter ?? it.shutter,
             height: undefined, depth: undefined, heightFromFloor: undefined, shelfCount: undefined, drawerCount: undefined, hangingRod: undefined, headboardHeight: undefined,
             // accessories: (it.accessories ?? []).filter((k) => unitRules(type).accessories.some((x) => x.key === k)),
-            accessories:    it.accessories.filter((a) => unitRules(type).accessories.some((x) => x.key === a.key)),
+            accessories: it.accessories.filter((a) => unitRules(type).accessories.some((x) => x.key === a.key)),
         });
 
     return (
@@ -614,16 +616,27 @@ function AddSection({ room, setRoom, onSelect }: { room: EditRoom; setRoom: SetR
     );
 }
 
+// interface ViewerProps {
+//     initialRooms: EditRoom[];
+//     furnitureWasOff?: boolean; // only used for the "Furniture was turned off at import" text
+//     backLabel?: string;
+//     onBack: () => void;
+// }
+
+
 interface ViewerProps {
     initialRooms: EditRoom[];
-    furnitureWasOff?: boolean; // only used for the "Furniture was turned off at import" text
+    furnitureWasOff?: boolean;
     backLabel?: string;
     onBack: () => void;
+    onSave?: (rooms: StudioRoomPayload[]) => Promise<Studio | null>; // null = failed (the page shows the error)
 }
+
+const snapshot = (list: EditRoom[]) => new Map(list.map((r) => [r.id, JSON.stringify(r)]));
 
 /* ---------- the page ---------- */
 // export default function StudioViewer({ data, onBack }: { data: ImportResult; onBack: () => void }) {
-export default function StudioViewer({ initialRooms, furnitureWasOff, backLabel = "Back", onBack }: ViewerProps) {
+export default function StudioViewer({ initialRooms, furnitureWasOff, backLabel = "Back", onBack, onSave }: ViewerProps) {
 
     // const [rooms, setRooms] = useState<EditRoom[]>(() => buildScene(data));
     const [rooms, setRooms] = useState<EditRoom[]>(initialRooms);
@@ -633,6 +646,44 @@ export default function StudioViewer({ initialRooms, furnitureWasOff, backLabel 
     const [unit, setUnit] = useState<"ft" | "mm">("ft");
     const [openWalls, setOpenWalls] = useState<Set<Wall>>(new Set());
     const dragRef = useRef<{ id: string; grab: number | null } | null>(null);
+
+    const [panorama, setPanorama] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const baseline = useRef(snapshot(initialRooms)); // what the server has, per room
+
+    const dirty = useMemo(
+        () => rooms.length !== baseline.current.size || rooms.some((r) => baseline.current.get(r.id) !== JSON.stringify(r)),
+        [rooms],
+    );
+
+    const save = async () => {
+        if (!onSave || saving || !dirty) return;
+        setSaving(true);
+        try {
+            const payload = editRoomsToPayload(rooms, (r) => baseline.current.get(r.id) !== JSON.stringify(r));
+            const saved = await onSave(payload);
+            if (!saved) return;
+            // take the server's ids back (new walls, items and openings get real _ids on save)
+            const fresh = studioToEditRooms(saved);
+            baseline.current = snapshot(fresh);
+            setRooms(fresh);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const back = () => {
+        if (dirty && !window.confirm("You have unsaved changes. Leave without saving?")) return;
+        onBack();
+    };
+
+    useEffect(() => {
+        if (!dirty) return;
+        const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [dirty]);
+
 
     const room = openIndex === null ? null : rooms[openIndex];
     const size = (mm: number) => formatLength(mm, unit);
@@ -646,7 +697,8 @@ export default function StudioViewer({ initialRooms, furnitureWasOff, backLabel 
         const wall = id?.startsWith("wall:") ? (id.slice(5) as Wall) : id?.startsWith("opening:") ? room?.openings.find((o) => `opening:${o.id}` === id)?.wall : undefined;
         if (wall) setOpenWalls((s) => new Set(s).add(wall));
     };
-    const openRoom = (i: number | null) => { setOpenIndex(i); setSelectedId(null); };
+    // const openRoom = (i: number | null) => { setOpenIndex(i); setSelectedId(null); };
+    const openRoom = (i: number | null) => { setOpenIndex(i); setSelectedId(null); setPanorama(false); };
 
     /* dragging a selected item across the floor */
     const onDragStart = (id: string, px: number, pz: number) => {
@@ -674,14 +726,39 @@ export default function StudioViewer({ initialRooms, furnitureWasOff, backLabel 
     return (
         <div className="fixed inset-0 z-50 flex flex-col bg-white">
             <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-2">
-                <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
-                    {/* <FiArrowLeft /> Back to import */}
+                <button type="button"
+                    // onClick={onBack}
+                    onClick={back}
+                    className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
                     <FiArrowLeft /> {backLabel}
                 </button>
                 <div className="flex items-center gap-3">
-                    <Segmented value={view} onChange={setView} options={[{ value: "3d", label: "3D" }, { value: "top", label: "Top view" }]} />
-                    <Segmented value={unit} onChange={setUnit} options={[{ value: "ft", label: "ft-in" }, { value: "mm", label: "mm" }]} />
+                    <div className="flex items-center gap-3">
+                        <Segmented value={view} onChange={setView} options={[{ value: "3d", label: "3D" }, { value: "top", label: "Top view" }]} />
+                        <Segmented value={unit} onChange={setUnit} options={[{ value: "ft", label: "ft-in" }, { value: "mm", label: "mm" }]} />
+                    </div>
+                    <button
+                        type="button"
+                        disabled={openIndex === null}
+                        onClick={() => setPanorama((v) => !v)}
+                        className={`inline-flex items-center rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-40 ${panorama ? "border-blue-600 bg-blue-600 text-white" : "border-gray-300 text-gray-700 hover:bg-gray-50"
+                            }`}
+                    >
+                        360° view
+                    </button>
+
+                    {onSave && (
+                        <button
+                            type="button"
+                            disabled={!dirty || saving}
+                            onClick={save}
+                            className="inline-flex items-center rounded-lg bg-orange-500 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
+                        >
+                            {saving ? "Saving..." : dirty ? "Save changes" : "Saved"}
+                        </button>
+                    )}
                 </div>
+
             </div>
 
             <div className="flex gap-2 overflow-x-auto border-b border-gray-200 px-4 py-2">
@@ -692,6 +769,7 @@ export default function StudioViewer({ initialRooms, furnitureWasOff, backLabel 
             <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px]">
                 <div className="relative min-h-0 bg-gray-100">
                     <StudioScene3D
+                        panorama={panorama}
                         rooms={rooms} openIndex={openIndex} view={view} selectedId={selectedId}
                         onSelect={select} onOpenRoom={openRoom}
                         onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={() => { dragRef.current = null; }}

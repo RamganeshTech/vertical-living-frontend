@@ -1532,6 +1532,7 @@ function App() {
               </ProtectedRoutes>} />
             </Route>
 
+
             <Route path="meta-leads-main" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
               requiredDepartment="leadmodule"
               //  this is dummy 

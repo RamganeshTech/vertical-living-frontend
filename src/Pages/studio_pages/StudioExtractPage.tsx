@@ -1,187 +1,175 @@
-// import { useState } from "react";
-// import FloorPlanUploader from "./FloorPlanStudioView";
-// import StudioReview from "./StudioReview";
-// import type { ExtractFloorPlanResult } from "./StudioTypes";
-// import { useParams } from "react-router-dom";
-
-
-// export default function StudioExtractPage() {
-//     const {organizationId} = useParams()
-//     const [result, setResult] = useState<ExtractFloorPlanResult | null>(null);
-
-//     return result ? (
-//         <StudioReview result={result} onReset={() => setResult(null)} />
-//     ) : (
-//         <FloorPlanUploader organizationId={organizationId} onExtracted={setResult} />
-//     );
-// }
-
-
-//  SECOND VERSION
 
 
 // import { useMemo, useState } from "react";
 // import { useNavigate, useParams } from "react-router-dom";
-// import FloorPlanUploader from "./FloorPlanStudioView";
-// import StudioReview from "./StudioReview";
-// import type { ExtractFloorPlanResult } from "./StudioTypes";
-// import { useGetStudioById } from "../../apiList/studios_api/studiosApi";
-// import FloorPlanImport from "./new/FloorPlanImport";
-
-// export default function StudioExtractPage() {
-//     const { id, organizationId } = useParams();
-//     const navigate = useNavigate();
-//     const isSingle = !!id; // single/:id has an id, create does not
-
-//     // create mode: result comes from the uploader
-//     const [result, setResult] = useState<ExtractFloorPlanResult | null>(null);
-
-
-
-
-//     // single mode: result is built from the saved studio
-//     const { data: savedStudio, isLoading, isError } = useGetStudioById({ organizationId, studioId: id }); // must be disabled when id is undefined
-
-//     const savedResult = useMemo<ExtractFloorPlanResult | null>(() => {
-//         if (!savedStudio) return null;
-//         const rooms = savedStudio.rooms.filter((r) => r.zone === "room");
-//         return {
-//             studio: savedStudio,
-//             summary: {
-//                 rooms: rooms.length,
-//                 nonRoomAreas: savedStudio.rooms.length - rooms.length,
-//                 openings: rooms.reduce((n, r) => n + r.openings.length, 0),
-//                 objects: rooms.reduce((n, r) => n + r.objects.length, 0),
-//                 warnings: savedStudio.extraction?.warnings?.length ?? 0,
-//             },
-//         };
-//     }, [savedStudio]);
-
-//     if (isSingle) {
-//         if (isLoading) return <div className="p-6 text-sm text-gray-500">Loading studio...</div>;
-//         if (isError || !savedResult) return <div className="p-6 text-sm text-red-600">Studio not found</div>;
-//         return <StudioReview result={savedResult} onReset={() => navigate("../create")} />;
-//     }
-
-
-//     // if (true) {
-//     //     return <FloorPlanImport onClose={() => { }} onConfirm={(rooms) => console.log(rooms)} />
-//     // }
-
-//     return result ? (
-//         <StudioReview result={result} onReset={() => setResult(null)} />
-//     ) : (
-//         <FloorPlanUploader organizationId={organizationId} onExtracted={setResult} />
-//     );
-// }
-
-
-//  THIRD VERSION
-
-// import { useMemo, useState } from "react";
-// import { useNavigate, useParams } from "react-router-dom";
-// import StudioReview from "./StudioReview";
-// import type { ExtractFloorPlanResult } from "./StudioTypes";
 // import { useGetStudioById } from "../../apiList/studios_api/studiosApi";
 // import FloorPlanImport, { type ImportResult } from "./new/FloorPlanImport";
 // import StudioViewer from "./new/StudioViewer";
+// import { buildScene } from "./new/studioScene";
+// import { studioToEditRooms } from "./new/studioMapper";
+// // import { studioToEditRooms } from "./new/studioMapper"; // new file, see section 3
 
 // export default function StudioExtractPage() {
 //     const { id, organizationId } = useParams();
 //     const navigate = useNavigate();
-//     const isSingle = !!id; // single/:id has an id, create does not
+//     const isSingle = !!id;
 
-//     // create mode: what the import screen hands back after "Create rooms"
 //     const [imported, setImported] = useState<ImportResult | null>(null);
 
-//     // single mode: a saved studio loaded by id
+//     // only fetches when there is an id
 //     const { data: savedStudio, isLoading, isError } = useGetStudioById({ organizationId, studioId: id });
 
-//     const savedResult = useMemo<ExtractFloorPlanResult | null>(() => {
-//         if (!savedStudio) return null;
-//         const rooms = savedStudio.rooms.filter((r) => r.zone === "room");
-//         return {
-//             studio: savedStudio,
-//             summary: {
-//                 rooms: rooms.length,
-//                 nonRoomAreas: savedStudio.rooms.length - rooms.length,
-//                 openings: rooms.reduce((n, r) => n + r.openings.length, 0),
-//                 objects: rooms.reduce((n, r) => n + r.objects.length, 0),
-//                 warnings: savedStudio.extraction?.warnings?.length ?? 0,
-//             },
-//         };
-//     }, [savedStudio]);
+//     const savedRooms = useMemo(() => (savedStudio ? studioToEditRooms(savedStudio) : null), [savedStudio]);
+//     const importedRooms = useMemo(() => (imported ? buildScene(imported) : null), [imported]);
 
+//     // view / edit mode: straight to the viewer, no import screen
 //     if (isSingle) {
 //         if (isLoading) return <div className="p-6 text-sm text-gray-500">Loading studio...</div>;
-//         if (isError || !savedResult) return <div className="p-6 text-sm text-red-600">Studio not found</div>;
-//         return <StudioReview result={savedResult} onReset={() => navigate("../create")} />;
+//         if (isError || !savedRooms) return <div className="p-6 text-sm text-red-600">Studio not found</div>;
+//         return <StudioViewer initialRooms={savedRooms} backLabel="Back" onBack={() => navigate(-1)} />;
 //     }
 
-//     // create mode: import screen first, then the full-screen 3D viewer.
-//     // The import screen stays mounted (just hidden) so "Back to import" keeps the uploaded plan.
+//     // create mode: import screen first, then the viewer
 //     return (
 //         <>
-//             <div style={{ display: imported ? "none" : undefined }}>
+//             <div style={{ display: importedRooms ? "none" : undefined }}>
 //                 <FloorPlanImport
-//                     onClose={() => {
-//                         if (!imported) navigate(-1); // Esc also fires this, so ignore it while the viewer is open
-//                     }}
+//                     onClose={() => { if (!imported) navigate(-1); }}
 //                     onConfirm={setImported}
 //                 />
 //             </div>
-//             {imported && <StudioViewer data={imported} onBack={() => setImported(null)} />}
+//             {importedRooms && imported && (
+//                 <StudioViewer
+//                     initialRooms={importedRooms}
+//                     furnitureWasOff={!imported.addFurniture}
+//                     backLabel="Back to import"
+//                     onBack={() => setImported(null)}
+//                 />
+//             )}
 //         </>
 //     );
 // }
 
 
-import { useMemo, useState } from "react";
+// StudioExtractPage.tsx
+import React, { useMemo, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useGetStudioById } from "../../apiList/studios_api/studiosApi";
-import FloorPlanImport, { type ImportResult } from "./new/FloorPlanImport";
+import FloorPlanImport from "./new/FloorPlanImport";
 import StudioViewer from "./new/StudioViewer";
-import { buildScene } from "./new/studioScene";
 import { studioToEditRooms } from "./new/studioMapper";
-// import { studioToEditRooms } from "./new/studioMapper"; // new file, see section 3
+import { useGetStudioById, useUpdateStudioContent, useUploadFloorAndExtractStudio, type StudioRoomPayload } from "../../apiList/studios_api/studiosApi";
+import { toast } from "../../utils/toast";
+import type { Studio } from "./StudioTypes";
 
-export default function StudioExtractPage() {
-    const { id, organizationId } = useParams();
+const StudioExtractPage: React.FC = () => {
+    // const { id: studioId } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const isSingle = !!id;
 
-    const [imported, setImported] = useState<ImportResult | null>(null);
+    const { id: studioId, organizationId } = useParams();
 
-    // only fetches when there is an id
-    const { data: savedStudio, isLoading, isError } = useGetStudioById({ organizationId, studioId: id });
+    const versionRef = useRef<number | undefined>(undefined); // newest version we know about, so two quick saves never conflict with each other
 
-    const savedRooms = useMemo(() => (savedStudio ? studioToEditRooms(savedStudio) : null), [savedStudio]);
-    const importedRooms = useMemo(() => (imported ? buildScene(imported) : null), [imported]);
 
-    // view / edit mode: straight to the viewer, no import screen
-    if (isSingle) {
-        if (isLoading) return <div className="p-6 text-sm text-gray-500">Loading studio...</div>;
-        if (isError || !savedRooms) return <div className="p-6 text-sm text-red-600">Studio not found</div>;
-        return <StudioViewer initialRooms={savedRooms} backLabel="Back" onBack={() => navigate(-1)} />;
+    const {
+        data: studio,
+        isLoading,
+        isError,
+        refetch
+    } = useGetStudioById({ organizationId, studioId: studioId! }); // CHECK: argument order
+    const uploadFloorPlanMutation = useUploadFloorAndExtractStudio(); // CHECK
+    const updateStudioMutation = useUpdateStudioContent();
+
+
+    // Must stay above the early returns (hooks order).
+    const editRooms = useMemo(
+        () => (studio && studio.floorPlan ? studioToEditRooms(studio) : []),
+        [studio]
+    );
+
+    // goes back to the studio list (parent route)
+    const goBackToList = () => navigate("..");
+
+    const handleImportConfirmed = async (importResult: any /* CHECK: type of what onConfirm gives */) => {
+        try {
+            await uploadFloorPlanMutation.mutateAsync({
+                organizationId: organizationId!,
+                studioId: studioId!,
+                // CHECK: pass the file and the extracted payload the way your hook expects
+                ...importResult,
+            });
+            toast({ title: "Success", description: "Floor plan uploaded successfully" });
+            await refetch(); // studio.floorPlan is now set, so the viewer shows
+        } catch (error: any) {
+            toast({
+                title: "Error",
+                description:
+                    error?.response?.data?.message ||
+                    error?.message ||
+                    "Failed to upload the floor plan",
+                variant: "destructive",
+            });
+        }
+    };
+
+
+    const handleSave = async (rooms: StudioRoomPayload[]): Promise<Studio | null> => {
+        try {
+            const saved = await updateStudioMutation.mutateAsync({
+                organizationId: organizationId!,
+                studioId: studioId!,
+                payload: { rooms, version: versionRef.current ?? studio?.version },
+            });
+            versionRef.current = saved.version;
+            toast({ title: "Saved", description: "Studio saved successfully" });
+            return saved as Studio;
+        } catch (error: any) {
+            const conflict = error?.response?.status === 409;
+            toast({
+                title: conflict ? "Changed somewhere else" : "Error",
+                description: conflict
+                    ? "Someone else saved this studio. Reload the page to get their changes before saving."
+                    : error?.response?.data?.message || error?.message || "Failed to save the studio",
+                variant: "destructive",
+            });
+            return null;
+        }
+    };
+
+    if (isLoading) {
+        return (
+            <div className="flex h-full items-center justify-center text-gray-500">
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                Loading studio...
+            </div>
+        );
     }
 
-    // create mode: import screen first, then the viewer
-    return (
-        <>
-            <div style={{ display: importedRooms ? "none" : undefined }}>
-                <FloorPlanImport
-                    onClose={() => { if (!imported) navigate(-1); }}
-                    onConfirm={setImported}
-                />
+    if (isError || !studio) {
+        return (
+            <div className="flex h-full items-center justify-center text-gray-500">
+                Studio not found
             </div>
-            {importedRooms && imported && (
-                <StudioViewer
-                    initialRooms={importedRooms}
-                    furnitureWasOff={!imported.addFurniture}
-                    backLabel="Back to import"
-                    onBack={() => setImported(null)}
-                />
-            )}
-        </>
+        );
+    }
+
+    // floorPlan is null until the file has been uploaded
+    if (!studio.floorPlan) {
+        return (
+            <FloorPlanImport
+                onClose={goBackToList}
+                onConfirm={handleImportConfirmed}
+            />
+        );
+    }
+
+    return (
+        <StudioViewer
+            initialRooms={editRooms}
+            onBack={goBackToList}
+            backLabel="Back to studios"
+            onSave={handleSave}
+        />
     );
-}
+};
+
+export default StudioExtractPage;

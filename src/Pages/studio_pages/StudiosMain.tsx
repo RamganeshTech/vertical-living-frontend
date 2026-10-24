@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/Button";
 import { TableContainer, THead, Th, TBody, Tr, Td } from "../../components/ui/TableLayout";
 import { useDebounce } from "../../Hooks/useDebounce";
 import { dateFormate, formatTime } from "../../utils/dateFormator";
+import StudioCreateModal from "./new/StudioCreateModal";
 // ADJUST these paths and hook names to match your project
 // import { toast } from "../../../utils/toast";
 // import { Button } from "../../../components/ui/Button";
@@ -40,7 +41,8 @@ const STATUS_STYLES: Record<string, string> = {
 
 interface StudioListItem {
     _id: string;
-    name: string;
+    quoteName: string;
+    quoteNo: string;
     status: string;
     projectId?: string;
     floorPlan?: { url?: string; originalName?: string };
@@ -68,6 +70,9 @@ const StudiosMain: React.FC = () => {
     const [showFilters, setShowFilters] = useState(false);
     const [toDelete, setToDelete] = useState<StudioListItem | null>(null);
     const sentinelRef = useRef<HTMLDivElement>(null);
+
+    const [isStudioModalOpen, setIsStudioModalOpen] = useState(false)
+
 
     const {
         data, isLoading, isFetching, isFetchingNextPage,
@@ -113,7 +118,7 @@ const StudiosMain: React.FC = () => {
         try {
             await deleteStudio({ organizationId, studioId: toDelete._id });
             await refetch();   // skip this if useDeleteStudio already invalidates ["studios", "list"]
-            toast({ title: "Studio deleted", description: `${toDelete.name} was removed.` });
+            toast({ title: "Studio deleted", description: `${toDelete.quoteName} was removed.` });
             setToDelete(null);
         } catch (err: any) {
             toast({ variant: "destructive", title: "Delete failed", description: getApiErrorMessage(err) });
@@ -121,8 +126,10 @@ const StudiosMain: React.FC = () => {
     };
 
 
-    const onNavigate = (id:string) => navigate(`single/${id}`)
-    const onCreate = () => navigate(`create`)
+    const onNavigate = (id: string) => navigate(`single/${id}`)
+    // const onCreate = () => navigate(`create`)
+    const onCreate = () => setIsStudioModalOpen(true)
+
 
 
     const isChild = location.pathname.includes("single") || location.pathname.includes("create")
@@ -303,27 +310,32 @@ const StudiosMain: React.FC = () => {
 
                         <TableContainer>
                             <THead>
-                                <tr>
+                                <Tr>
                                     <Th>S.No</Th>
-                                    <Th>Studio</Th>
+                                    <Th>Name</Th>
+                                    <Th>Quote No</Th>
                                     <Th>Status</Th>
-                                    <Th>Rooms</Th>
-                                    <Th>Warnings</Th>
+                                    {/* <Th>Rooms</Th> */}
+                                    {/* <Th>Warnings</Th> */}
+                                    <Th>Created By</Th>
                                     <Th>Created</Th>
                                     <Th className="text-right">Actions</Th>
-                                </tr>
+                                </Tr>
                             </THead>
                             <TBody>
                                 {items.map((studio, index) => (
                                     <Tr
-                                    className="group hover:bg-brand-surface-hover transition-colors border-b border-ash-light last:border-0"
+                                        className="group hover:bg-brand-surface-hover transition-colors border-b border-ash-light last:border-0"
                                         key={studio._id}
                                         // onClick={() => organizationId && navigate(studioDetailPath(organizationId, studio._id))}
                                         onClick={() => organizationId && onNavigate(studio._id)}
                                     >
                                         <Td>{index + 1}</Td>
                                         <Td>
-                                            <p className="font-medium text-text-main max-w-[240px] truncate">{studio.name}</p>
+                                            <p className="font-medium text-text-main max-w-[240px] truncate">{studio?.quoteName}</p>
+                                        </Td>
+                                        <Td>
+                                            <p className="font-medium text-text-main max-w-[240px] truncate">{studio?.quoteNo}</p>
                                         </Td>
                                         <Td>
                                             <span
@@ -333,11 +345,11 @@ const StudiosMain: React.FC = () => {
                                                 {STATUS_OPTIONS.find((o) => o.value === studio.status)?.label ?? studio.status}
                                             </span>
                                         </Td>
-                                        <Td>
+                                        {/* <Td>
                                             {studio.includedRoomCount}
                                             <span className="text-text-muted"> / {studio.roomCount}</span>
-                                        </Td>
-                                        <Td>
+                                        </Td> */}
+                                        {/* <Td>
                                             {studio.warningCount > 0 ? (
                                                 <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
                                                     {studio.warningCount}
@@ -345,6 +357,9 @@ const StudiosMain: React.FC = () => {
                                             ) : (
                                                 <span className="text-text-muted">0</span>
                                             )}
+                                        </Td> */}
+                                        <Td>
+                                            <p className="text-text-main">{dateFormate(studio.createdAt)}</p>
                                         </Td>
                                         <Td>
                                             <p className="text-text-main">{dateFormate(studio.createdAt)}</p>
@@ -352,7 +367,7 @@ const StudiosMain: React.FC = () => {
                                         </Td>
                                         <Td className="text-right">
                                             <button
-                                                aria-label={`Delete ${studio.name}`}
+                                                aria-label={`Delete ${studio.quoteName}`}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     setToDelete(studio);
@@ -415,7 +430,7 @@ const StudiosMain: React.FC = () => {
                         <div className="space-y-1">
                             <h3 className="text-base font-semibold text-text-main">Delete this studio?</h3>
                             <p className="text-sm text-text-muted">
-                                <span className="font-medium text-text-main">{toDelete.name}</span> and its uploaded floor plan will be
+                                <span className="font-medium text-text-main">{toDelete.quoteName}</span> and its uploaded floor plan will be
                                 permanently removed. This cannot be undone.
                             </p>
                         </div>
@@ -434,6 +449,27 @@ const StudiosMain: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            {isStudioModalOpen && (
+                <StudioCreateModal
+                    organizationId={organizationId!}
+                    mode="create"
+                    onClose={() => setIsStudioModalOpen(false)
+
+
+                    }
+                    onCreated={(studioId) => navigate(`single/${studioId}`)}
+                />
+            )}
+
+
+            {/*  for editing  */}
+            {/* <StudioCreateModal
+    organizationId={organizationId}
+    mode="edit"
+    existingStudio={{ _id: studio._id, name: studio.name, projectId: studio.projectId }}
+    onClose={() => setEditOpen(false)}
+/> */}
         </div>
     );
 };

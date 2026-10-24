@@ -1,14 +1,15 @@
 // new/studioPayload.ts
+import type {  StudioRoomPayload , UploadfloorAndExtractStudioPayload } from "../../../apiList/studios_api/studiosApi";
 import type { ImportResult } from "./FloorPlanImport";
 import type { EditRoom } from "./studioCatalog";
-import type { CreateStudioPayload } from "../../../apiList/studios_api/studiosApi"; // adjust to where the hook file is
+// import type { CreateStudioPayload } from "../../../apiList/studios_api/studiosApi"; // adjust to where the hook file is
 
 const clampToUnit = (value: number) => Math.min(1, Math.max(0, value));
 
-export function buildCreatePayload(imported: ImportResult, scene: EditRoom[]): CreateStudioPayload {
+export function buildCreatePayload(imported: ImportResult, scene: EditRoom[]): UploadfloorAndExtractStudioPayload {
     const scale = imported.mmPerPixel > 0 ? imported.mmPerPixel : undefined;
 
-    const rooms = scene.map((room, index) => {
+    const rooms = scene.map((room, index): StudioRoomPayload  => {
         const detected = imported.rooms[index];
         const box = detected.boundingBox;
 

@@ -86,6 +86,7 @@
 // }
 
 // new/studioMapper.ts
+import type { StudioRoomPayload } from "../../../apiList/studios_api/studiosApi";
 import type { Studio, StudioRoom, SavedWall, SavedItem } from "../StudioTypes";
 import type { EditRoom, Item, Opening, RoomWall, WallLayer } from "./studioCatalog";
 
@@ -104,6 +105,9 @@ function wallsOf(room: StudioRoom): RoomWall[] {
         return {
             id: saved?._id ?? `new-wall-${label}`,
             label,
+              length: saved?.length,
+            height: saved?.height,
+            attributes: saved?.attributes,
             layers: (saved?.layers ?? []).map((layer): WallLayer => withId(layer)),
         };
     });
@@ -138,9 +142,49 @@ function roomOf(room: StudioRoom): EditRoom {
         floorFinish: room.floorFinish,
         floorColor: room.floorColor,
         floorMaterial: room.floorMaterial,
+
+
+        // kept so a later save does not erase them
+        zone: room.zone,
+        include: room.include,
+        notes: room.notes,
+        planBox: room.planBox,
+        source: room.source,
+        confidence: room.confidence,
+        estimated: room.estimated,
+        rawText: room.rawText,
+        attributes: room.attributes,
     };
 }
 
 export function studioToEditRooms(studio: Studio): EditRoom[] {
     return studio.rooms.map(roomOf);
 }
+
+
+
+const OBJECT_ID = /^[a-f\d]{24}$/i;
+
+/* editor `id` -> saved `_id`. Ids made in the editor (uid(), "new-wall-A", "r0") are left out so Mongo creates real ones. */
+const toSaved = <T extends { id: string }>(x: T): Record<string, unknown> => {
+  const { id, ...rest } = x;
+  return OBJECT_ID.test(id) ? { ...rest, _id: id } : rest;
+};
+
+/** `changed` says whether a room was edited since it was loaded; an edited "extracted" room is saved as "edited" */
+export function editRoomsToPayload(rooms: EditRoom[], changed?: (r: EditRoom) => boolean): StudioRoomPayload[] {
+  return rooms.map((room) => {
+    const source = room.source ?? "manual";
+    return {
+      ...toSaved(room), // spreads every room field, so nothing is dropped
+      zone: room.zone ?? "room",
+      include: room.include ?? true,
+      source: source === "extracted" && changed?.(room) ? "edited" : source,
+      estimated: room.estimated ?? false,
+      walls: room.walls.map((w) => ({ ...toSaved(w), layers: w.layers.map((l) => toSaved(l)) })),
+      openings: room.openings.map((o) => ({ ...toSaved(o), source: o.source ?? "manual", estimated: o.estimated ?? false })),
+      items: room.items.map((it) => ({ ...toSaved(it), accessories: it.accessories.map((a) => toSaved(a)) })),
+    };
+  }) as unknown as StudioRoomPayload[];
+}
+

@@ -41,6 +41,58 @@ export const fetchMetaAdLeadsV1 = async ({
 };
 
 
+
+
+export interface FetchMetaFormsV2Params {
+    api: AxiosInstance;
+    organizationId: string;
+}
+
+export interface FetchMetaFormLeadsV2Params {
+    api: AxiosInstance;
+    organizationId: string;
+    formId: string;
+}
+
+export const fetchMetaFormsV2 = async ({
+    api,
+    organizationId,
+}: FetchMetaFormsV2Params) => {
+    const { data } = await api.get(
+        `/v1/lead/meta/v2/forms/${organizationId}`
+    );
+
+    if (!data.ok) {
+        throw new Error(data.message || "Failed to fetch Meta forms");
+    }
+
+    return data.data;
+};
+
+export const fetchMetaFormLeadsV2 = async ({
+    api,
+    organizationId,
+    formId,
+}: FetchMetaFormLeadsV2Params) => {
+    const { data } = await api.get(
+        `/v1/lead/meta/v1/form-leads/${organizationId}`,
+        {
+            params: {
+                formId,
+            },
+        }
+    );
+
+    if (!data.ok) {
+        throw new Error(
+            data.message || "Failed to fetch Meta form leads"
+        );
+    }
+
+    return data.data;
+};
+
+
 // Update Lead Status (Triggers Conversions API on backend)
 export const updateMetaLeadStatusApi = async ({
     api,
@@ -116,6 +168,84 @@ export const useGetMetaAdLeadsV1 = ({
         },
         // Only run if organizationId exists, api is initialized, and role is allowed
         enabled: !!api && !!role && allowedRoles.includes(role) && !!organizationId,
+    });
+};
+
+
+
+export interface UseGetMetaFormsV2Props {
+    organizationId: string;
+}
+
+export const useGetMetaFormsV2 = ({
+    organizationId,
+}: UseGetMetaFormsV2Props) => {
+    const { role } = useGetRole();
+    const api = getApiForRole(role!);
+
+    return useQuery({
+        queryKey: ["metaFormsV2", organizationId],
+        queryFn: async () => {
+            if (!role || !allowedRoles.includes(role)) {
+                throw new Error("Not allowed to make this API call");
+            }
+
+            if (!api) {
+                throw new Error("API instance not found for role");
+            }
+
+            return await fetchMetaFormsV2({
+                api,
+                organizationId,
+            });
+        },
+        enabled:
+            !!api &&
+            !!role &&
+            allowedRoles.includes(role) &&
+            !!organizationId,
+    });
+};
+
+export interface UseGetMetaFormLeadsV2Props {
+    organizationId: string;
+    formId: string;
+}
+
+export const useGetMetaFormLeadsV2 = ({
+    organizationId,
+    formId,
+}: UseGetMetaFormLeadsV2Props) => {
+    const { role } = useGetRole();
+    const api = getApiForRole(role!);
+
+    return useQuery({
+        queryKey: [
+            "metaFormLeadsV2",
+            organizationId,
+            formId,
+        ],
+        queryFn: async () => {
+            if (!role || !allowedRoles.includes(role)) {
+                throw new Error("Not allowed to make this API call");
+            }
+
+            if (!api) {
+                throw new Error("API instance not found for role");
+            }
+
+            return await fetchMetaFormLeadsV2({
+                api,
+                organizationId,
+                formId,
+            });
+        },
+        enabled:
+            !!api &&
+            !!role &&
+            allowedRoles.includes(role) &&
+            !!organizationId &&
+            !!formId,
     });
 };
 
