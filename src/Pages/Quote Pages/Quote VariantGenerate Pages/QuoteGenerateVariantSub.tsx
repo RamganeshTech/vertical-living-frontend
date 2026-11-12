@@ -1050,8 +1050,8 @@ const QuoteGenerateVariantSub = () => {
     const navigate = useNavigate()
 
     const { data: quote, isLoading: quoteLoading } = useGetMaterialQuoteSingleEntry(organizationId!, quoteId!);
-    let { data: materialBrands, isLoading: loadingBrands } = useGetMaterialBrands(organizationId!, "plywood");
     // let { data: laminateBrands } = useGetMaterialBrands(organizationId!, "Laminate");
+    let { data: materialBrands, isLoading: loadingBrands } = useGetMaterialBrands(organizationId!, "plywood");
     let { data: innerLaminateBrands } = useGetMaterialBrands(organizationId!, "inner laminate"); // 🆕
     let { data: outerLaminateBrands } = useGetMaterialBrands(organizationId!, "outer laminate"); // 🆕
 
@@ -1149,7 +1149,7 @@ const QuoteGenerateVariantSub = () => {
             const d = item?.data || {};
             const name = (d.Brand ?? d.brand)?.trim();
             const thickness = String(d["thickness (mm)"] || d.thickness || d.Thickness)?.trim();
-            const rs = parseFloat(d.Rs || d.rs || d.rS);
+            const rs = parseFloat(d.Rs || d.rs || d.rS || d.RS);
 
             if (name && thickness && rs) {
                 if (!brandMap[name]) brandMap[name] = [];

@@ -255,13 +255,7 @@ export function ImageGallery({
 
   return (
     <>
-      {/* Gallery Grid */}
-      {/* <div className={`grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-3  ${className}`}> */}
-      {/* <div className={`flex flex-wrap items-center  ${className}`}> */}
-      {/* <div
-  className={`grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))] ${className}`}
-  style={{ gridAutoFlow: "dense" }}
-> */}
+      
       <div
         className={`gap-1 flex flex-wrap ${className}`}
       // style={{

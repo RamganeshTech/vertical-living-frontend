@@ -292,11 +292,8 @@ export default function ShortlistMain() {
 
       {/* <div className="grid md:grid-cols-2 gap-8 border-gray-300 border-2 rounded-2xl p-2"> */}
       <div className="grid md:grid-cols-2 gap-6 border border-ash-medium rounded-2xl bg-brand-surface shadow-sm p-2">
-        {/* ➕ Reference Designs */}
-        {/* <div className="border-r-1 border-gray-300 pr-8"> */}
+       
         <div className="md:border-r border-ash-medium p-5 sm:p-6 bg-brand-surface">
-          {/* <h2 className="font-semibold text-lg mb-2">Reference Designs</h2> */}
-
           <h2 className="font-bold text-lg mb-4 text-text-main flex items-center gap-2">
             <i className="fa-regular fa-image text-text-muted"></i>
             Reference Designs

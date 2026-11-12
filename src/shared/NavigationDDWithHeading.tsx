@@ -242,13 +242,13 @@ const NavigationDDWithHeading: React.FC<NavigationDDWithHeadingProps> = ({
 export default NavigationDDWithHeading;
 
 
-[
-    {
-        title: "Sales Transaitons",
-        items: [
-            { label: "Invocie", icon: "fas fa-wallet", path: "/expenses", onClick: () => { } },
-            { label: "RetailInvoce", icon: "fas fa-file-invoice", path: "/bills", onClick: () => { } },
-            // ...
-        ],
-    }
-]
+// [
+//     {
+//         title: "Sales Transaitons",
+//         items: [
+//             { label: "Invocie", icon: "fas fa-wallet", path: "/expenses", onClick: () => { } },
+//             { label: "RetailInvoce", icon: "fas fa-file-invoice", path: "/bills", onClick: () => { } },
+//             // ...
+//         ],
+//     }
+// ]

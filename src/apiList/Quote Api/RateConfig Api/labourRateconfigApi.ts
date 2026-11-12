@@ -153,6 +153,7 @@ const getSingleLabourCostByCategoryName = async ({
   if (!data.ok) throw new Error(data.message);
   return data.data; // This returns the total salary number
 };
+
 export const useGetSingleLabourCostByCategoryName = ({
   organizationId, 
   categoryName // Changed from categoryId
@@ -183,6 +184,45 @@ export const useGetSingleLabourCostByCategoryName = ({
     staleTime: 5 * 60 * 1000, // Optional: Cache for 5 minutes
   });
 };
+
+
+
+const getSingleLabourSqftCost= async ({
+  api,
+  organizationId,
+  categoryId
+}: {
+  api: AxiosInstance;
+  organizationId: string;
+  categoryId: string;
+}) => {
+  const { data } = await api.get(`/quote/labour/rateconfig/categories/${organizationId}/sqft-rate/${categoryId}`);
+  if (!data.ok) throw new Error(data.message);
+  return data.data;
+};
+
+export const useGetSingleLabourSqftCost = ({organizationId, categoryId}:{organizationId: string, categoryId:string}) => {
+  const allowedRoles = ["owner", "CTO", "staff"];
+  const { role } = useGetRole();
+  const api = getApiForRole(role!);
+
+  
+  return useQuery({
+    queryKey: ["labourcost-sqft", organizationId, categoryId],
+    queryFn: async () => {
+      console.log("categoryId", categoryId);
+
+      if (!role || !allowedRoles.includes(role)) throw new Error("Not allowed to fetch this data");
+      if (!api) throw new Error("API instance not found for role");
+      return await getSingleLabourSqftCost({ api, organizationId, categoryId });
+    },
+    enabled: !!organizationId && !!categoryId,
+    retry: false
+  });
+};
+
+
+
 /* --------------------------- ITEM API FUNCTIONS --------------------------- */
 
 // 4. Create Items (multiple at once)

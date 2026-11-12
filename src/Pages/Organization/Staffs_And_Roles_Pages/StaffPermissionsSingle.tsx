@@ -24,6 +24,7 @@ const ORG_MODULES = [
     "records",
 
     "studio",
+    "librarydesign",
     "pincode",
     "pincodeMapping",
 

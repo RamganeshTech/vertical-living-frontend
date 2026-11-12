@@ -1,17 +1,28 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import './App.css'
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react';
 import type { RootState } from './store/store';
 import { useSelector } from 'react-redux';
 import { useAuthCheck } from './Hooks/useAuthCheck';
 import ProtectedRoutes from './lib/ProtectedRoutes';
 import { socket } from './lib/socket';
 import { useCurrentSupervisor } from './Hooks/useCurrentSupervisor';
-const PrivacyPolicy = lazy(() => import( './Pages/Home/PrivacyPolicy'));
-const TermsAndConditions = lazy(() => import( './Pages/Home/TermsAndConditions'));
-const MetaAdAccountMain = lazy(() => import( './Pages/Lead_pages/MetaLead_Pages/metaAdAccount_pages/MetaAdAccountMain'));
-const StudioExtractPage = lazy(() => import( './Pages/studio_pages/StudioExtractPage'));
-const StudiosMain = lazy(() => import( './Pages/studio_pages/StudiosMain'));
+import { SharedStudioPage } from './Pages/studio_pages/new_v1/pages/SharedStudioPage';
+import StudioMainPage from './Pages/studio_pages/new_v1/pages/StudioMainPage';
+import StudioSinglePage from './Pages/studio_pages/new_v1/pages/StudioSinglePage';
+// import { StudioDocumentsPage } from './Pages/studio_pages/new_v1/pages/StudioDocumentsPage';
+import { StudioSettingsPage } from './Pages/studio_pages/new_v1/pages/StudioSettingsPage';
+import StudioVariantMainPage from './Pages/studio_pages/new_v1/studioVariant/pages/StudioVariantMainPage';
+import StudioVariantSinglePage from './Pages/studio_pages/new_v1/studioVariant/pages/StudioVariantSinglePage';
+import ClientStudioSinglePage from './Pages/studio_pages/new_v1/clientStudioVariant/pages/ClientStudioSinglePage';
+import ClientStudioMainPage from './Pages/studio_pages/new_v1/clientStudioVariant/pages/ClientStudioMainPage';
+import SharedStudioVariantPage from './Pages/studio_pages/new_v1/clientStudioVariant/pages/SharedStudioVariantPage';
+import LibraryDesignPage from './Pages/libraryDesign_pages/LibraryDesignPage';
+const PrivacyPolicy = lazy(() => import('./Pages/Home/PrivacyPolicy'));
+const TermsAndConditions = lazy(() => import('./Pages/Home/TermsAndConditions'));
+const MetaAdAccountMain = lazy(() => import('./Pages/Lead_pages/MetaLead_Pages/metaAdAccount_pages/MetaAdAccountMain'));
+// const StudioExtractPage = lazy(() => import('./Pages/studio_pages/StudioExtractPage'));
+// const StudiosMain = lazy(() => import('./Pages/studio_pages/StudiosMain'));
 const MetaReviewDemoDashboard = lazy(() => import('./Pages/Lead_pages/MetaLead_Pages/MetaReviewDemoDashboard'));
 const PremisesSingle = lazy(() => import('./Pages/eb_pages/premises_pages/PremisesSingle'));
 const PremiseMain = lazy(() => import('./Pages/eb_pages/premises_pages/PremiseMain'));
@@ -297,6 +308,16 @@ const LazyWrapper = ({ children }: { children: React.ReactNode }) => (
 
 
 
+
+const studioGuard = (studioPage: ReactElement) => (
+  <ProtectedRoutes
+    allowedRoles={["owner", "CTO", "staff"]}
+    requiredDepartment="studio"
+    requiredAction={["list", "edit", "create", "delete"]}
+  >
+    {studioPage}
+  </ProtectedRoutes>
+);
 
 function App() {
 
@@ -1344,7 +1365,7 @@ function App() {
 
             </Route>
 
-            <Route path="studio" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
+            {/* <Route path="studio" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
               requiredDepartment="studio"
               // ⭐ Allow entry if they can do ANY of these things
               requiredAction={['list', 'edit', "create", "delete"]}
@@ -1352,23 +1373,56 @@ function App() {
               <StudiosMain />
             </ProtectedRoutes>} >
 
-             <Route path="single/:id" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
-              requiredDepartment="studio"
+              <Route path="single/:id" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
+                requiredDepartment="studio"
+                // ⭐ Allow entry if they can do ANY of these things
+                requiredAction={['list', 'edit', "create", "delete"]}
+              >
+                <StudioExtractPage />
+              </ProtectedRoutes>} />
+
+
+              <Route path="create" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
+                requiredDepartment="studio"
+                // ⭐ Allow entry if they can do ANY of these things
+                requiredAction={['list', 'edit', "create", "delete"]}
+              >
+                <StudioExtractPage />
+              </ProtectedRoutes>} />
+
+            </Route> */}
+
+
+
+
+            <Route path="library-design" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
+              requiredDepartment="librarydesign"
               // ⭐ Allow entry if they can do ANY of these things
               requiredAction={['list', 'edit', "create", "delete"]}
             >
-              <StudioExtractPage />
+              <LibraryDesignPage />
             </ProtectedRoutes>} />
 
 
-            <Route path="create" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
-              requiredDepartment="studio"
-              // ⭐ Allow entry if they can do ANY of these things
-              requiredAction={['list', 'edit', "create", "delete"]}
-            >
-              <StudioExtractPage />
-            </ProtectedRoutes>} />
+            <Route path="studio">
+              <Route index element={<Navigate to="main" replace />} />
+              <Route path="main" element={studioGuard(<StudioMainPage />)} />
+              <Route path="single/:id" element={studioGuard(<StudioSinglePage />)} />
+              {/* <Route path="documents/:id" element={studioGuard(<StudioDocumentsPage />)} /> */}
+              <Route path="settings" element={studioGuard(<StudioSettingsPage />)} />
 
+
+              <Route path="variant">
+                <Route index element={<Navigate to="main" replace />} />
+                <Route path="main" element={studioGuard(<StudioVariantMainPage />)} />
+                <Route path="single/:id" element={studioGuard(<StudioVariantSinglePage />)} />
+              </Route>
+
+              <Route path="client">
+                <Route index element={<Navigate to="main" replace />} />
+                <Route path="main" element={studioGuard(<ClientStudioMainPage />)} />
+                <Route path="single/:id" element={studioGuard(<ClientStudioSinglePage />)} />
+              </Route>
             </Route>
 
 
@@ -2866,6 +2920,10 @@ function App() {
           <Route path='/:organizationId/logistics/public/:id' element={<LogisticsPublicSingle />} />
           <Route path='/:organizationId/pincode/acknowledgement/public/:id' element={<PincodeVendorPublicAcknowledgement />} />
           <Route path='/:organizationId/design-approval/public/:projectId' element={<DesignApprovalPublic />} />
+          <Route path="/:organizationId/studio-share/:shareToken" element={<SharedStudioPage />} />
+          {/*  currently in use , above one not in use  */}
+          <Route path="/studio-view/:token" element={<SharedStudioVariantPage />} />
+
 
           <Route path='/subcontract/share/:subContractId' element={<PublicSubContract />} />
           <Route path='/privacy-policy' element={<PrivacyPolicy />} />

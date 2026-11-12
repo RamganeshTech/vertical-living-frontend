@@ -195,16 +195,19 @@ export const PERMISSION_MAPPING: Record<string, string | string[]> = {
   SHORTLIST: "referencedesign",
   DESIGNLAB: "design",
   CAD: "cad",
-  
+
   COMMONORDER: "commonorder",
   TOOLMANAGEMENT: "toolhardware",
-  
+
   // ACCOUNTING: "accounts" || "billing" || "payments",
   ACCOUNTING: ["accounts", "billing", "payments", "vendor", "customer", "invoice",
     "expense", "billtemplate", "purchaseorder",
     "vendorpayment", "salesorder", "retailinvoice",],
-    
-    STUDIO: "studio",
+
+    LIBRARYDESIGN: "librarydesign",
+  STUDIO: "studio",
+  STUDIOVARIANT: "studio",
+  CLIENTVARIANT: "studio",
   CUTLIST: "cutlist",
   PINCODE: "pincode",
   PINCODEMAPPING: "pincodemappingmain",
@@ -269,7 +272,10 @@ export const getProjectPaths = (organizationId: string | undefined): Record<stri
     ACCOUNTING: `/organizations/${organizationId}/projects/accounting`,
     DESIGNLAB: `/organizations/${organizationId}/projects/designlabmain`,
     CUTLIST: `/organizations/${organizationId}/projects/cutlistmain`,
+    LIBRARYDESIGN: `/organizations/${organizationId}/projects/library-design`,
     STUDIO: `/organizations/${organizationId}/projects/studio`,
+    STUDIOVARIANT: `/organizations/${organizationId}/projects/studio/variant`,
+    CLIENTVARIANT: `/organizations/${organizationId}/projects/studio/client`,
     PINCODE: `/organizations/${organizationId}/projects/pincodemain`,
     PINCODEPROJECTSASSIGNMENT: `/organizations/${organizationId}/projects/pincodeprojectmain`,
     EXECUTIONPARTNER: `/organizations/${organizationId}/projects/executionpartnermain`,
@@ -388,7 +394,7 @@ const Projects: React.FC<ProjectType> = ({ projectId, setProjectId }) => {
 
   // If NOT the special org → remove LEADCOLLECTION
   if (organizationId !== "684a57015e439b678e8f6918") {
-    allowedKeys = allowedKeys.filter(key => key !== "LEADCOLLECTION" && key !== "COSTCALCULATIONLEADFORM" && key !== "INSTAGRAMLEAD" && key !== "WHATSAPPLEAD" && key !== "METALEAD" &&  key !== "METAADSETTING"  && key !== "VERTICALLIVINGCONFIG");
+    allowedKeys = allowedKeys.filter(key => key !== "LEADCOLLECTION" && key !== "COSTCALCULATIONLEADFORM" && key !== "INSTAGRAMLEAD" && key !== "WHATSAPPLEAD" && key !== "METALEAD" && key !== "METAADSETTING" && key !== "VERTICALLIVINGCONFIG");
   }
   // =========================================================
   // 4. CONSTRUCT INITIAL SIDEBAR OBJECTS
@@ -472,16 +478,17 @@ const Projects: React.FC<ProjectType> = ({ projectId, setProjectId }) => {
       id: "PINCODE_MODULE",
       label: "Pincode Module",
       keys: ["PINCODE", "PINCODEPROJECTSASSIGNMENT", "EXECUTIONPARTNER"]
-
     },
     {
       id: "EB_MODULE",
       label: "EB Management",
-      keys: ["EBDASHBOARD", "PREMISES", "EBLOG","TARIFF",]
-      // keys: [ "PREMISES", "EBLOG","TARIFF",]
-
-
-    }
+      keys: ["EBDASHBOARD", "PREMISES", "EBLOG", "TARIFF",]
+    },
+    {
+      id: "STUDIO_MODULE",
+      label: "Studio",
+      keys: ["STUDIO" ,"STUDIOVARIANT", "CLIENTVARIANT"]
+    },
   ];
 
   // 1. Identify which keys belong to groups
