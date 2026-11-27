@@ -1,3 +1,7 @@
+
+
+//  md sir version
+
 // ratecatalog.ts
 import { ELECTRICAL_CATALOG } from "./electricalCatalog";
 import { DECOR_CATALOG } from "./decorCatalog";
@@ -71,7 +75,11 @@ const SHUTTER_SAMPLE: Record<string, number> = { laminateMatt: 360, laminateGlos
 
 const MODULAR_RATES = [
   ...CARCASS_BOARDS.map((board) => rate(`carcass.${board.materialType}`, `Carcass: ${board.displayName}`, "Modular boards", "squareFoot", BOARD_SAMPLE[board.materialType] ?? 210)),
-  rate("backPanel", "Back panel, 8 mm", "Modular boards", "squareFoot", 75),
+  // rate("backPanel", "Back panel, 8 mm", "Modular boards", "squareFoot", 75),
+  ///////////////////CHAGNES STARTED//////////////////////////////////
+  // Back panel (closed units). PLACEHOLDER sample ₹75/sqft until a back panel plywood brand is chosen.
+  rate("backPanel", "Back panel, 12 mm", "Modular boards", "squareFoot", 75),
+  /////////////////////CHAGNES ENDED///////////////////////////////////
   rate("plinth", "Plinth (kick board)", "Modular boards", "runningFoot", 120),
   rate("headboard.upholstered", "Upholstered headboard panel", "Modular boards", "squareFoot", 650),
   ...SHUTTER_FINISH_KINDS.map((finishKind) => rate(`shutter.${finishKind}`, `Shutter: ${SHUTTER_FINISHES[finishKind].displayName}`, "Shutters", "squareFoot", SHUTTER_SAMPLE[finishKind] ?? 400)),
@@ -87,6 +95,11 @@ const MODULAR_RATES = [
 const ACCESSORY_SAMPLE: Record<string, number> = {
   pantryPullOut: 16500, plateRack: 3800, wasteBin: 2400, cutleryTray: 1600, bottlePullOut: 6200, liftUpMechanism: 5200, ledProfileLight: 1800, sinkTray: 900,
   magicCorner: 18500, ovenHousing: 2500, mirrorShutter: 3200, internalDrawer: 4200, trouserPullOut: 5600, tieRack: 2900, hydraulicLift: 6500, cableManager: 650, cushion: 1800,
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  // PLACEHOLDER: 4 chains (about 4 ft each) + 2 ceiling hooks with anchor fasteners for one swing. Replace with your rate.
+  swingChainSet: 4500,
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
 };
 const ACCESSORY_RATES = Object.entries(ACCESSORY_LABELS).map(([accessoryType, label]) => rate(`accessory.${accessoryType}`, label, "Accessories", "piece", ACCESSORY_SAMPLE[accessoryType] ?? 1500));
 
@@ -112,3 +125,5 @@ export const RATE_DEFINITION_BY_KEY: Map<string, RateDefinition> = new Map(RATE_
 export const RATE_GROUPS: RateGroup[] = ["Walls", "Floor", "Ceiling", "Doors and windows", "Modular boards", "Shutters", "Worktops", "Hardware", "Accessories", "Lighting", "Electrical", "Loose items"];
 
 export const PRICE_UNIT_LABELS: Record<PriceUnit, string> = { squareFoot: "sqft", runningFoot: "rft", piece: "no.", set: "set", pair: "pair", sheet: "sheet", pack: "pack", litre: "L", lumpSum: "LS" };
+
+

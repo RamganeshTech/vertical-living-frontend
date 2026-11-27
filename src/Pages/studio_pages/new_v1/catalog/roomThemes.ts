@@ -135,6 +135,12 @@ export const ROOM_THEMES: Record<RoomKind, RoomTheme> = {
     floor: floor("antiSkid", "#B5694A", 400, 400, "tile"),
     ceiling: ceiling("none"),
   },
+  lift: {
+    // walls: walls(textureFinish("#C66B4B"), paintFinish(DEFAULT_PAINT_COLOUR), paintFinish(DEFAULT_PAINT_COLOUR), paintFinish(DEFAULT_PAINT_COLOUR)),
+    walls: walls(tileFinish("#ECE8E1", 300, 450, 1200), paintFinish(DEFAULT_PAINT_COLOUR), paintFinish(DEFAULT_PAINT_COLOUR), paintFinish(DEFAULT_PAINT_COLOUR)),
+    floor: floor("antiSkid", "#B5694A", 400, 400, "tile"),
+    ceiling: ceiling("none"),
+  },
   other: {
     walls: walls(paintFinish("#A9B89C"), paintFinish(DEFAULT_PAINT_COLOUR), paintFinish(DEFAULT_PAINT_COLOUR), paintFinish(DEFAULT_PAINT_COLOUR)),
     floor: floor("vitrified", "#EDE6D8", 600, 600, "tile"),
@@ -155,5 +161,6 @@ export const DEFAULT_SHUTTER_COLOURS: Record<RoomKind, string> = {
   utility: "#8FA98B",
   bathroom: "#B98A55",
   balcony: "#B98A55",
+  lift: "#B98A55",
   other: "#B98A55",
 };

@@ -1,3 +1,4 @@
+//  fixturesBuilder.ts
 import { Group, InstancedMesh, LineSegments, Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import type { Object3D } from "three";
 import { ELECTRICAL_CATALOG } from "../catalog/electricalCatalog";

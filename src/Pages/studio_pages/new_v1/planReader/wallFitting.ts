@@ -1,3 +1,4 @@
+// wallfittings.ts 
 import type { DarkPixelGrid, DetectedRoom, PixelBox, PlanPixelMap, WallFitResult } from "./planReader.types";
 
 /** The pixel data of a rendered page (an ImageData, or the same shape in tests). */

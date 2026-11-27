@@ -214,6 +214,9 @@ export const StudioMainPage = () => {
               <button
                 type="button"
                 disabled={filters.page === 1 || studioListQuery.isFetching}
+                //////////////////CHANGES STARTED //////////////////////////
+                title={(filters.page === 1 || studioListQuery.isFetching) ? filters.page === 1 ? "You are on the first page" : "Loading…" : undefined}
+                /////////////////////////CHGNES ENDED/////////////////////////
                 onClick={() => setFilters((currentFilters) => ({ ...currentFilters, page: currentFilters.page - 1 }))}
                 className="inline-flex items-center gap-1 rounded-lg border border-ash-light px-3 py-1.5 font-semibold text-text-main hover:bg-ash-lighter disabled:opacity-40"
               >
@@ -222,6 +225,9 @@ export const StudioMainPage = () => {
               <button
                 type="button"
                 disabled={lastRowNumber >= totalCount || studioListQuery.isFetching}
+                //////////////////CHANGES STARTED //////////////////////////
+                title={(lastRowNumber >= totalCount || studioListQuery.isFetching) ? lastRowNumber >= totalCount ? "This is the last page" : "Loading…" : undefined}
+                /////////////////////////CHGNES ENDED/////////////////////////
                 onClick={() => setFilters((currentFilters) => ({ ...currentFilters, page: currentFilters.page + 1 }))}
                 className="inline-flex items-center gap-1 rounded-lg border border-ash-light px-3 py-1.5 font-semibold text-text-main hover:bg-ash-lighter disabled:opacity-40"
               >

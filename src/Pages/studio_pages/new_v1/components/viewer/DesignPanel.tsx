@@ -17,6 +17,7 @@ import { LightingSection } from "./LightingSection";
 import { OpeningsSection } from "./OpeningsSection";
 import { FieldLabel, LengthField, PanelSection, SelectField, useOpenSections } from "./panelControls";
 import { WallsSection } from "./WallsSection";
+import { HubSection } from "./HubSection";
 
 const sectionForSelection = (selection: EditorSelection): string | null => {
   if (!selection) return null;
@@ -157,6 +158,7 @@ const FloorOverview = ({ editor, studio, onImportFloorPlan }: FloorOverviewProps
         </ul>
         <p className="text-[11px] text-text-muted">Click a room here, on its chip or in 3D to open it and change its walls, floor, ceiling, doors and windows.</p>
       </PanelSection>
+      <HubSection editor={editor} organizationId={editor.organizationId} isOpen={openSections.has("hub")} onToggle={() => toggle("hub")} />
     </div>
   );
 };

@@ -205,7 +205,11 @@ export const LightingSection = ({ editor, room, addToWall, isOpen, onToggle }: L
         >
           <Sparkles size={13} aria-hidden="true" /> Light this room
         </button>
-        <button type="button" onClick={() => change((currentRoom) => switchAllLights(currentRoom, !currentRoom.lights.every((light) => light.isSwitchedOn)))} className="inline-flex items-center gap-1 rounded-lg border border-ash-light bg-white px-2.5 py-1.5 text-xs font-semibold text-text-main hover:bg-ash-lighter" disabled={room.lights.length === 0}>
+        <button type="button" onClick={() => change((currentRoom) => switchAllLights(currentRoom, !currentRoom.lights.every((light) => light.isSwitchedOn)))} className="inline-flex items-center gap-1 rounded-lg border border-ash-light bg-white px-2.5 py-1.5 text-xs font-semibold text-text-main hover:bg-ash-lighter" disabled={room.lights.length === 0}
+          //////////////////CHANGES STARTED //////////////////////////
+          title={(room.lights.length === 0) ? "This room has no lights yet" : undefined}
+          /////////////////////////CHGNES ENDED/////////////////////////
+          >
           <Power size={13} aria-hidden="true" /> {room.lights.every((light) => light.isSwitchedOn) ? "All off" : "All on"}
         </button>
       </div>

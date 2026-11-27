@@ -1,3 +1,5 @@
+//  my version
+
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -30,10 +32,17 @@ interface ClientStudioViewProps {
   isPublic?: boolean;
   onBack?: () => void;
   actions?: ReactNode;
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  /** Shown at the top of the side panel (the client studio single page puts "Convert to internal quote" here). */
+  panelTop?: ReactNode;
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
 }
 
 /** Look-only view of one variation: 3D, rooms, chosen materials and (when allowed) prices. Nothing can be changed or saved. */
-export const ClientStudioView = ({ variant, showsPrices, containerClassName, isPublic = false, onBack, actions }: ClientStudioViewProps) => {
+// export const ClientStudioView = ({ variant, showsPrices, containerClassName, isPublic = false, onBack, actions }: ClientStudioViewProps) => {
+//////////////////////////////CHANGES STARTED////////////////////////////
+export const ClientStudioView = ({ variant, showsPrices, containerClassName, isPublic = false, onBack, actions, panelTop }: ClientStudioViewProps) => {
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
   const viewer = useVariantViewer(variant);
   const [displayUnit, setDisplayUnit] = useState<LengthDisplayUnit>("feetInches");
   const rooms = viewer.draft?.rooms ?? [];
@@ -94,6 +103,10 @@ export const ClientStudioView = ({ variant, showsPrices, containerClassName, isP
             </div>
           </div>
           <div className="flex flex-col gap-3 p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            {/* //////////////////////////////CHANGES STARTED//////////////////////////// */}
+            {panelTop}
+            {/* ///////////////////////////////CHAGNES ENDED//////////////////////////////////// */}
+
             {!room ? (
               <>
                 {showsPrices && (

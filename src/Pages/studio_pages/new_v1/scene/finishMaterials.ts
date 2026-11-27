@@ -2,6 +2,8 @@
 import { Color, DoubleSide, LineBasicMaterial, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, 
   // RepeatWrapping,
    SRGBColorSpace, TextureLoader, Vector2 } from "three";
+
+   
 import type { Material, Texture } from "three";
 import type { ShutterFinishKind } from "../catalog/furnitureFinishCatalog";
 import type { FloorFinishType, SkirtingMaterial, WallLayerType, WallpaperPattern } from "../types/studio.types";
@@ -317,31 +319,16 @@ export class MaterialLibrary {
     });
   }
 
-  // private applyCatalogueImage(material: MeshStandardMaterial, imageUrl: string): void {
-  //   this.textureLoader.load(
-  //     imageUrl,
-  //     (photo) => {
-  //       if (this.isDisposed) {
-  //         photo.dispose();
-  //         return;
-  //       }
-  //       photo.colorSpace = SRGBColorSpace;
-  //       photo.wrapS = RepeatWrapping;
-  //       photo.wrapT = RepeatWrapping;
-  //       photo.repeat.set(1 / SHEET_WIDTH, 1 / SHEET_HEIGHT);
-  //       photo.anisotropy = this.maximumAnisotropy;
-  //       this.textures.add(photo);
-  //       material.map = photo;
-  //       material.color.set("#FFFFFF");
-  //       material.needsUpdate = true;
-  //       this.onTextureLoaded();
-  //     },
-  //     undefined,
-  //     () => {
-  //       // The plain colour stays when the photo cannot be loaded (bad link or CORS); nothing else to do.
-  //     }
-  //   );
-  // }
+  
+
+//////////////////////////////CHANGES STARTED////////////////////////////
+  /** Asks the scene to draw again (a furniture panel's own texture arrived after the panel was shown). */
+  requestRedraw(): void {
+    if (!this.isDisposed) this.onTextureLoaded();
+  }
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
 
   private applyCatalogueImage(material: MeshStandardMaterial, imageUrl: string): void {
     loadMaterialTexture(imageUrl).then((texture) => {

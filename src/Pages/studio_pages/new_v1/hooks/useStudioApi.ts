@@ -1,3 +1,5 @@
+//  my version
+// useStudioApi.ts
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosInstance } from "axios";
 import { studioPublicApi } from "../integration/publicApi";
@@ -15,8 +17,23 @@ import {
   updateStudioRequest,
   uploadFloorPlanRequest,
   uploadPriceListRequest,
+  previewInternalQuoteRequest,
+  createInternalQuoteRequest,
+
+// } from "../api/studioApi";
+
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  readFloorPlanWithAiRequest,
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 } from "../api/studioApi";
-import type { StudioApiError } from "../api/studioApi";
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+import type { AiFloorPlanResult } from "../planReader/aiPlanReader";
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+import { STUDIO_API_BASE_PATH } from "../api/studioApi";
+import { STUDIO_VARIANT_API_BASE_PATH } from "../studioVariant/api/studioVariantApi";
+
+import type { StudioApiError, StudioInternalQuoteResult } from "../api/studioApi";
 import type { StudioSettings } from "../types/studio.types";
 import type {
   CreateStudioRequest,
@@ -138,6 +155,19 @@ export const useUploadFloorPlan = (organizationId: string, studioId: string) => 
   });
 };
 
+
+
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+/** "Extract with AI" on the floor plan popup: returns Gemini's rooms and furniture; saves nothing. */
+export const useReadFloorPlanWithAi = (organizationId: string, studioId: string) => {
+  const api = useStudioApiClient();
+  return useMutation<AiFloorPlanResult, StudioApiError, { pageImage: Blob; pageNumber: number }>({
+    mutationFn: ({ pageImage, pageNumber }) => readFloorPlanWithAiRequest(requireApi(api), organizationId, studioId, pageImage, pageNumber),
+  });
+};
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+
 /** Shared shape of the studio mutations that return the saved studio and need the version check. */
 const useStudioDocumentMutation = <Variables,>(organizationId: string, studioId: string, request: (api: AxiosInstance, variables: Variables) => Promise<StudioDocument>) => {
   const api = useStudioApiClient();
@@ -198,5 +228,63 @@ export const useSaveStudioSettings = (organizationId: string) => {
     onSuccess: (savedSettings) => {
       queryClient.setQueryData([...studioQueryKeys.all(organizationId), "settings"], savedSettings);
     },
+  });
+};
+
+
+
+
+/* ------------------------- Studio -> internal quote ------------------------- */
+
+/** Preview of the internal quote for the saved studio; loaded only while the dialog is open. Never cached, so it always shows the latest save. */
+// export const useInternalQuotePreview = (organizationId: string, studioId: string, isEnabled: boolean) => {
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+/** Preview of the internal quote for the saved studio; loaded only while the dialog is open. Never cached, so it always shows the latest save. */
+/** Made from a saved studio, or from a saved variation (client studio single page). */
+export type InternalQuoteSource = "studio" | "variant";
+const internalQuoteBasePath = (source: InternalQuoteSource) => (source === "variant" ? STUDIO_VARIANT_API_BASE_PATH : STUDIO_API_BASE_PATH);
+
+
+// export const useInternalQuotePreview = (organizationId: string, studioId: string, isEnabled: boolean, carpenterDayRate = 0) => {
+export const useInternalQuotePreview = (organizationId: string, studioId: string, isEnabled: boolean, carpenterDayRate = 0, source: InternalQuoteSource = "studio") => {
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+  const api = useStudioApiClient();
+  return useQuery<StudioInternalQuoteResult, StudioApiError>({
+    // queryKey: ["studio", organizationId, "internal-quote-preview", studioId],
+    // queryFn: () => previewInternalQuoteRequest(requireApi(api), organizationId, studioId),
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    // queryKey: ["studio", organizationId, "internal-quote-preview", studioId, carpenterDayRate],
+    // queryFn: () => previewInternalQuoteRequest(requireApi(api), organizationId, studioId, carpenterDayRate),
+
+    queryKey: ["studio", organizationId, "internal-quote-preview", source, studioId, carpenterDayRate],
+queryFn: () => previewInternalQuoteRequest(requireApi(api), organizationId, studioId, carpenterDayRate, internalQuoteBasePath(source)),
+
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+    enabled: Boolean(api && organizationId && studioId && isEnabled),
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+};
+
+/** Creates the internal quote from the saved studio. */
+// export const useCreateInternalQuote = (organizationId: string, studioId: string) => {
+//   const api = useStudioApiClient();
+//   // return useMutation<StudioInternalQuoteResult, StudioApiError, { quoteCategory?: string }>({
+//   ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//   return useMutation<StudioInternalQuoteResult, StudioApiError, { quoteCategory?: string; carpenterDayRate?: number }>({
+//   ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+//     mutationFn: (payload) => createInternalQuoteRequest(requireApi(api), organizationId, studioId, payload),
+//   });
+// };
+
+
+export const useCreateInternalQuote = (organizationId: string, studioId: string, source: InternalQuoteSource = "studio") => {
+  const api = useStudioApiClient();
+  return useMutation<StudioInternalQuoteResult, StudioApiError, { quoteCategory?: string; carpenterDayRate?: number }>({
+
+    mutationFn: (payload) => createInternalQuoteRequest(requireApi(api), organizationId, studioId, payload, internalQuoteBasePath(source)),
   });
 };

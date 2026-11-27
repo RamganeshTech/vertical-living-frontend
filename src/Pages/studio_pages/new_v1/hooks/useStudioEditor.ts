@@ -1,20 +1,36 @@
-
+//  my version 
 // useStudioEditor.ts 
 import { useCallback, useMemo, useState } from "react";
 import { mapStudioToEditorModel, toRoomsForSave } from "../editor/editorModel";
 import type { EditorRoom, EditorStudio } from "../editor/editorModel";
 import type { LengthDisplayUnit } from "../planReader/lengthParsing";
 import type { StudioDocument } from "../types/studioApi.types";
-import type { AdditionalCharge, LightingMode,  StudioStatus, WallLabel } from "../types/studio.types";
+import type { AdditionalCharge, LightingMode, StudioStatus, WallLabel } from "../types/studio.types";
 import { notifyStudioError, notifyStudioSuccess } from "../utils/studioNotifications";
 import { useSetPriceLock, useStudioSettings, useUpdateStudio, useUploadPriceList } from "./useStudioApi";
 import { DEFAULT_STAFF_ADJUSTMENT_LIMITS, PROJECT_ADJUSTMENT_BOUNDS } from "../types/studioEnums";
 import { isPriceManagerRole } from "../utils/studioRoles";
 import { useStudioRateConfiguration } from "../integration/rateConfiguration";
 import { collectSavedPrices, createRateResolver, priceStudio } from "../pricing/studioPricing";
+import { furnitureLabourCostOf } from "../pricing/studioPricing";
 import type { StudioRateForSave } from "../types/studioApi.types";
 import type { PricingSettings } from "../types/studio.types";
 import useGetRole from "../../../../Hooks/useGetRole";
+import { useLabourEngineConfig } from "../labourEngine/labourEngineApi";
+import { labourSettingsOf } from "../labourEngine/labourEngineCore";
+import { buildCalculationRecord, createModuleLabourResolver, useLabourPlan } from "../labourEngine/useLabourPlan";
+import { createModuleLabourDetailResolver } from "../labourEngine/useLabourPlan";
+import type { FurnitureLabour } from "../types/studio.types";
+import type { StudioMasterMaterials } from "../types/studio.types";
+
+import type { FurnitureBuildRoute, LabourPlanSettings } from "../labourEngine/labourEngineTypes";
+import { routeForFurniture } from "../labourEngine/labourEngineCore";
+import { DEFAULT_IN_HOUSE_SHUTTER_FINISHES } from "../production/cutList";
+import { buildDocumentsSnapshot } from "../production/documentsSnapshot";
+//////////////////CHANGES STARTED //////////////////////////
+import { quoteLabourBase } from "../pricing/clientQuotation";
+/////////////////////////CHGNES ENDED/////////////////////////
+
 
 /** What is picked in the 3D view and edited in the Design panel. */
 export type EditorSelection =
@@ -63,8 +79,68 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
     }
   }
 
+  // Labour Engine: recalculated on every design change. Frozen (price lock or client approval) keeps the saved labour.
+  const labourEngineConfig = useLabourEngineConfig(organizationId);
+  const labourSettings = useMemo(() => labourSettingsOf(draft?.labourPlan), [draft?.labourPlan]);
+  // const labourPlanResult = useLabourPlan(draft?.rooms, labourEngineConfig.config, labourSettings);
+
+  // The Labour Engine reads measured quantities (wall, floor and ceiling areas, skirting and cove running ft)
+  // from the rooms. draft.rooms still holds the quantities from the last save (all 0 on a freshly imported
+  // studio); only priced rooms carry the current ones. So measure first (labour does not change any quantity),
+  // then run the engine on the measured rooms. Same rooms before and after save -> same labour in both.
+  const measuredRooms = useMemo(() => {
+    if (!draft) return undefined;
+    try {
+      return priceStudio(draft.rooms, {
+        resolveRate: createRateResolver(draft.studioRates, rateConfiguration.items, { materialOnly: options.materialOnly }),
+        settings: draft.pricingSettings,
+        isLocked: false,
+        savedPrices: new Map(),
+        inHouseShutterFinishes: settingsQuery.data?.production?.inHouseShutterFinishes ?? DEFAULT_IN_HOUSE_SHUTTER_FINISHES,
+      }).rooms;
+    } catch (measureError) {
+      console.error("Could not measure the rooms for the Labour Engine; using the saved quantities", measureError);
+      return draft.rooms;
+    }
+  }, [draft, rateConfiguration.items, options.materialOnly]);
+  const labourPlanResult = useLabourPlan(measuredRooms, labourEngineConfig.config, labourSettings);
+  // const labourPlanResult = useLabourPlan(draft?.rooms, labourEngineConfig.config, labourSettings);
+
+  const isLabourFrozen = Boolean(draft && (draft.priceLock.isLocked || draft.labourPlan.isFrozen || draft.clientApproved));
+
+  const moduleLabourCost = useMemo(() => {
+    // Frozen or loading: the saved labour, read from the labour object (labourCost only for older studios).
+    if (isLabourFrozen || labourEngineConfig.isLoading) return (item: { labour?: FurnitureLabour | null; labourCost?: number }) => furnitureLabourCostOf(item);
+    // if (isLabourFrozen || labourEngineConfig.isLoading) return (item: { labourCost?: number }) => item.labourCost ?? 0;
+    return createModuleLabourResolver(labourPlanResult.plan);
+  }, [isLabourFrozen, labourEngineConfig.isLoading, labourPlanResult.plan]);
+
+  // The full labour detail of each unit (carpenters, days, hours), saved on the furniture next to labourCost.
+  // Frozen (price lock or client approval) or still loading keeps the saved detail, the same as labourCost above.
+  const moduleLabourDetail = useMemo(() => {
+    if (isLabourFrozen || labourEngineConfig.isLoading) return (item: { labour?: FurnitureLabour | null }) => item.labour ?? null;
+    return createModuleLabourDetailResolver(labourPlanResult.plan);
+  }, [isLabourFrozen, labourEngineConfig.isLoading, labourPlanResult.plan]);
+
+
+
+  // Cut list (in-house shutters), factory fabrication rates and each unit's build route, for pricing.
+  const inHouseShutterFinishes = settingsQuery.data?.production?.inHouseShutterFinishes ?? DEFAULT_IN_HOUSE_SHUTTER_FINISHES;
+  const factoryFabrication = labourEngineConfig.config.factoryFabrication ?? null;
+  const routeOf = useMemo(
+    () => (item: EditorRoom["furniture"][number]) => routeForFurniture(item, labourEngineConfig.config, labourSettings),
+    [labourEngineConfig.config, labourSettings],
+  );
   // Live pricing: every edit re-prices the draft the same way the backend will on save.
   const savedPrices = useMemo(() => collectSavedPrices(studio?.rooms ?? []), [studio]);
+
+  /////////////////////////////CHANGES STARTED/////////////////////////////////////
+  // The labour cost the quote is priced with; the Documents page reads it from here, so it matches the quote.
+  const labourPlanBase = isLabourFrozen
+    ? draft?.labourPlan.latestRecord?.labourCost ?? null
+    : labourPlanResult.plan ? buildCalculationRecord(labourPlanResult.plan).labourCost : null;
+  //////////////////////////////CHAGNES ENDED////////////////////////////////////////
+
   const pricing = useMemo(() => {
     if (!draft) return null;
     return priceStudio(draft.rooms, {
@@ -76,12 +152,26 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
       // labourCost: draft.labourCost,
       isLocked: options.materialOnly ? false : draft.priceLock.isLocked,
       savedPrices,
+      moduleLabourCost,
+      moduleLabourDetail,
+      labourPlanBase: isLabourFrozen
+        ? draft.labourPlan.latestRecord?.labourCost ?? null
+        : labourPlanResult.plan ? buildCalculationRecord(labourPlanResult.plan).labourCost : null,
+      hubMaterialPercentage: draft.hub?.materialPercentage ?? 0,
+      hubLabourPercentage: draft.hub?.labourPercentage ?? 0,
+      inHouseShutterFinishes,
+      factoryFabrication,
+      routeOf,
+      isFabricationCostEnabled: draft.isFabricationCostEnabled,
     },
-        draft.additionalCharges ?? []   // ← new third argument
+      draft.additionalCharges ?? []   // ← new third argument
 
-  
-  );
-  }, [draft, rateConfiguration.items, savedPrices, options.materialOnly]);
+
+    );
+  }, [draft, rateConfiguration.items, savedPrices, options.materialOnly, moduleLabourCost,
+    isLabourFrozen, labourPlanResult.plan, draft?.hub, draft?.labourPlan,
+    // moduleLabourDetail]);
+    moduleLabourDetail, inHouseShutterFinishes, factoryFabrication, routeOf]);
   /** Rates changed since the last save (a new studio rate or Rate Configuration price), even with no design edits. */
   const hasPriceChanges = Boolean(pricing && studio && Math.abs(pricing.quote.grandTotal - studio.totals.grandTotal) >= 0.01);
 
@@ -159,6 +249,14 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
     setIsDirty(true);
   }, [adjustmentLimits, canManagePrices]);
 
+  /** Quote tab "Calculate the fabrication cost": on = factory fabrication priced, off = ₹0 everywhere. Not while prices are locked. */
+  const setFabricationCostEnabled = useCallback((isFabricationCostEnabled: boolean) => {
+    if (!canManagePrices) return;
+    setDraft((currentDraft) => (currentDraft && !currentDraft.priceLock.isLocked ? { ...currentDraft, isFabricationCostEnabled } : currentDraft));
+    setIsDirty(true);
+  }, [canManagePrices]);
+
+
   const setPriceLock = useCallback(
     (isLocked: boolean) => {
       if (!draft) return;
@@ -209,7 +307,7 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
 
 
 
-    const setCarpenterRate = useCallback((categoryId: string | null, categoryName: string | null, ratePerSquareFoot: number) => {
+  const setCarpenterRate = useCallback((categoryId: string | null, categoryName: string | null, ratePerSquareFoot: number) => {
     setDraft((currentDraft) => currentDraft ? {
       ...currentDraft,
       rooms: currentDraft.rooms.map((room) => ({
@@ -221,9 +319,20 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
   }, []);
 
   const setAdditionalCharges = useCallback((additionalCharges: AdditionalCharge[]) => {
-  setDraft((currentDraft) => (currentDraft ? { ...currentDraft, additionalCharges } : currentDraft));
-  setIsDirty(true);
-}, []);
+    setDraft((currentDraft) => (currentDraft ? { ...currentDraft, additionalCharges } : currentDraft));
+    setIsDirty(true);
+  }, []);
+
+  const setHub = useCallback((hub: { hubId: string | null; materialPercentage: number | null; labourPercentage: number | null } | null) => {
+    setDraft((d) => d ? { ...d, hub: hub ?? { hubId: null, materialPercentage: null, labourPercentage: null } } : d);
+    setIsDirty(true);
+  }, []);
+
+  /** Whole-home plywood / laminates (studio variant page). Applying them to the furniture is done with updateRoom. */
+  const setMasterMaterials = useCallback((changes: Partial<StudioMasterMaterials>) => {
+    setDraft((currentDraft) => currentDraft ? { ...currentDraft, masterMaterials: { ...currentDraft.masterMaterials, ...changes } } : currentDraft);
+    setIsDirty(true);
+  }, []);
 
   const canSave = isDirty || hasPriceChanges;
 
@@ -238,7 +347,27 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
         ...(draft.priceLock.isLocked ? {} : { pricingSettings: draft.pricingSettings, studioRates: draft.studioRates }),
         rooms: toRoomsForSave(pricing.rooms),
         // labourCost: pricing.quote.labourRows,
-            additionalCharges: draft.additionalCharges,   // ← add this
+        additionalCharges: draft.additionalCharges,   // ← add this
+        hub: draft.hub,
+        masterMaterials: draft.masterMaterials,
+        isFabricationCostEnabled: draft.isFabricationCostEnabled,
+        labourPlan: {
+          settings: labourSettings,
+          latestRecord: labourPlanResult.plan ? buildCalculationRecord(labourPlanResult.plan) : draft.labourPlan.latestRecord,
+        },
+        // The documents' figures, worked out again from this design on every save.
+        documentsSnapshot: (() => {
+          try {
+            const savedLabourCost = isLabourFrozen
+              ? draft.labourPlan.latestRecord?.labourCost ?? null
+              : labourPlanResult.plan ? buildCalculationRecord(labourPlanResult.plan).labourCost : null;
+            return buildDocumentsSnapshot(pricing.rooms, pricing.quote, inHouseShutterFinishes, labourPlanResult.plan?.moduleLabour,
+              { plan: labourPlanResult.plan, labourBase: quoteLabourBase(pricing.rooms, savedLabourCost) });
+          } catch (snapshotError) {
+            console.error("Could not build the documents snapshot; saving without it", snapshotError);
+            return undefined;
+          }
+        })(),
       },
       {
         onSuccess: (savedStudio) => {
@@ -255,7 +384,29 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
         onError: (saveError) => notifyStudioError(saveError, "Failed to save the studio"),
       }
     );
-  }, [draft, pricing, canSave, updateStudioMutation]);
+    // }, [draft, pricing, canSave, updateStudioMutation, labourSettings, labourPlanResult.plan]);
+  }, [draft, pricing, canSave, updateStudioMutation, labourSettings, labourPlanResult.plan, inHouseShutterFinishes]);
+
+  /** This quote's labour settings: site factor, crews, start date, target days. */
+  const setLabourPlanSettings = useCallback((settingsPatch: Partial<LabourPlanSettings>) => {
+    setDraft((currentDraft) => (currentDraft
+      ? { ...currentDraft, labourPlan: { ...currentDraft.labourPlan, settings: { ...labourSettingsOf(currentDraft.labourPlan), ...settingsPatch } } }
+      : currentDraft));
+    setIsDirty(true);
+  }, []);
+
+  /** Where one modular unit is built (site or factory); null goes back to the Labour Engine default. */
+  const setModuleBuildRoute = useCallback((itemKey: string, route: FurnitureBuildRoute | null) => {
+    setDraft((currentDraft) => {
+      if (!currentDraft) return currentDraft;
+      const settings = labourSettingsOf(currentDraft.labourPlan);
+      const moduleRoutes = { ...settings.moduleRoutes };
+      if (route) moduleRoutes[itemKey] = route;
+      else delete moduleRoutes[itemKey];
+      return { ...currentDraft, labourPlan: { ...currentDraft.labourPlan, settings: { ...settings, moduleRoutes } } };
+    });
+    setIsDirty(true);
+  }, []);
 
   /** Drops unsaved edits and goes back to the server copy (used after a 409, or by "Discard changes"). */
   const discardChanges = useCallback(() => {
@@ -264,6 +415,8 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
     setSelection(null);
   }, [studio]);
 
+  const isLabourReady = isLabourFrozen || (!labourEngineConfig.isLoading && labourPlanResult.plan != null);
+
   return {
     organizationId,
     shadowCastingLightLimit: draft?.viewerSettings.shadowCastingLightLimit ?? 4,
@@ -271,11 +424,26 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
     setDefaultLightingMode,
     draft,
     isDirty,
-        pricing,
+    pricing,
+    /** Labour cost (before hub and margin) the live quote is priced with. */
+    labourBase: quoteLabourBase(pricing?.rooms ?? [], labourPlanBase),
     canSave,
     // setLabourCost,
     setCarpenterRate,
     setAdditionalCharges,
+    labour: {
+      plan: labourPlanResult.plan,
+      error: labourPlanResult.error,
+      settings: labourSettings,
+      isFrozen: isLabourFrozen,
+      savedPlan: draft?.labourPlan ?? null,
+      configVersion: labourEngineConfig.savedVersion,
+      isUsingDefaultSettings: labourEngineConfig.isUsingDefaults,
+      settingsProblem: labourEngineConfig.problem,
+      isReady: isLabourReady
+    },
+    setLabourPlanSettings,
+    setModuleBuildRoute,
     hasPriceChanges,
     quote: pricing?.quote ?? null,
     canManagePrices,
@@ -284,6 +452,7 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
     rateConfigurationItems: rateConfiguration.items,
     setStudioRate,
     setPricingSetting,
+    setFabricationCostEnabled,
     setPriceLock,
     isChangingPriceLock: priceLockMutation.isPending,
     applyPriceList,
@@ -296,6 +465,8 @@ export const useStudioEditor = (organizationId: string, studio: StudioDocument |
     viewMode,
     displayUnit,
     focusRoom,
+    setHub,
+    setMasterMaterials,
     setSelection,
     changeViewMode,
     setDisplayUnit,

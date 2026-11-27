@@ -1,3 +1,9 @@
+
+
+
+
+//  My VERSION
+
 // editorModel.ts 
 import { NEW_OPENING_DEFAULTS } from "../catalog/finishCatalog";
 import { DEFAULT_PAINT_COLOUR, ROOM_THEMES } from "../catalog/roomThemes";
@@ -5,8 +11,14 @@ import type { CeilingFinishChoice, FloorFinishChoice, RoomTheme, WallFinishChoic
 import type { StudioRateForSave } from "../types/studioApi.types";
 import type { DecorForSave, ElectricalPointForSave, FurnitureForSave, LightForSave, OpeningForSave, RoomForSave, StudioDocument, WallForSave, WallLayerForSave } from "../types/studioApi.types";
 import { DEFAULT_PRICING_SETTINGS } from "../types/studioEnums";
+import { emptyStudioLabourPlan } from "../labourEngine/labourEngineCore";
+import type { StudioLabourPlan } from "../labourEngine/labourEngineTypes";
 // import type { AdditionalCharge, OpeningType, PriceListFile, PriceLock, PricedFields, PricingSettings, StudioLabourCosts, StudioStatus, ViewerSettings, WallLabel } from "../types/studio.types";
 import type { AdditionalCharge, OpeningType, PriceListFile, PriceLock, PricedFields, PricingSettings, StudioStatus, ViewerSettings, WallLabel } from "../types/studio.types";
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+import { EMPTY_MASTER_MATERIALS } from "../types/studio.types";
+import type { StudioMasterMaterials } from "../types/studio.types";
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 
 /**
  * The editing model of the 3D viewer. Saved items keep their backend `_id`. Every room and opening also gets a
@@ -35,10 +47,23 @@ export interface EditorStudio {
   pricingSettings: PricingSettings;
   studioRates: StudioRateForSave[];
   priceLock: PriceLock;
-  additionalCharges:AdditionalCharge[]
+  additionalCharges: AdditionalCharge[]
+  /** Labour Engine plan of this quote (settings, latest record, history, frozen flag). */
+  labourPlan: StudioLabourPlan;
+  clientApproved: boolean;
   // labourCost: StudioLabourCosts[]
   priceLists: PriceListFile[];
   rooms: EditorRoom[];
+  hub: { hubId: string | null; materialPercentage: number | null; labourPercentage: number | null };
+  ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  /** Whole-home plywood, inner and outer laminate (studio variant page). */
+  masterMaterials: StudioMasterMaterials;
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+  //////////////////////////CHAGNES STARTED//////////////////////////
+  /** Quote tab "Calculate the fabrication cost" switch. false: factory fabrication is ₹0 in the quote and every document. */
+  isFabricationCostEnabled: boolean;
+  /////////////////////////////CHANGES ENDED//////////////////////////
+
 }
 
 export const WALL_LABEL_ORDER: WallLabel[] = ["A", "B", "C", "D"];
@@ -89,7 +114,17 @@ export const mapStudioToEditorModel = (studio: StudioDocument): EditorStudio => 
   priceLock: studio.priceLock ?? { isLocked: false, lockedAt: null, lockedBy: null },
   priceLists: studio.priceLists ?? [],
   // labourCost: structuredClone(studio.labourCost ?? []),
-    additionalCharges: structuredClone(studio.additionalCharges ?? []),   // ← add this
+  additionalCharges: structuredClone(studio.additionalCharges ?? []),   // ← add this
+  labourPlan: studio.labourPlan ? structuredClone(studio.labourPlan) : emptyStudioLabourPlan(),
+  hub: studio.hub ?? { hubId: null, materialPercentage: null, labourPercentage: null },
+  ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  masterMaterials: { ...EMPTY_MASTER_MATERIALS, ...(studio.masterMaterials ?? {}) },
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+  clientApproved: studio.clientApproved === true,
+  //////////////////////////CHAGNES STARTED//////////////////////////
+  // Older studios have no switch: on, as before.
+  isFabricationCostEnabled: studio.isFabricationCostEnabled !== false,
+  /////////////////////////////CHANGES ENDED//////////////////////////
   rooms: studio.rooms.map((room) => {
     const roomCopy = structuredClone(room);
     return {
@@ -102,9 +137,9 @@ export const mapStudioToEditorModel = (studio: StudioDocument): EditorStudio => 
       openings: roomCopy.openings.map((opening) => ({ ...opening, clientKey: opening._id })),
       furniture: roomCopy.furniture.map((item) => ({ ...item, clientKey: item._id })),
       decorItems: roomCopy.decorItems.map((item) => ({ ...item, clientKey: item._id })),
-      lights: roomCopy.lights.map((light) => ({ ...light,  unit: "piece" as const, clientKey: light._id })),
+      lights: roomCopy.lights.map((light) => ({ ...light, unit: "piece" as const, clientKey: light._id })),
       electricalPoints: roomCopy.electricalPoints.map((point) => ({ ...point, clientKey: point._id })),
-      
+
     };
   }),
 });

@@ -4,7 +4,9 @@ let toastTimeout: number | null = null
 interface ToastOptions {
   title?: string
   description: string
-  variant?: "default" | "destructive"
+  // variant?: "default" | "destructive"
+  variant?: "default" | "destructive" | "warning"
+
   duration?: number
 }
 
@@ -26,21 +28,46 @@ export function toast(options: ToastOptions) {
   toastContainer.className = "fixed bottom-4 right-4 z-[9999] max-w-xs"
 
   // Create toast element
+  // const toastElement = document.createElement("div")
+  // toastElement.className = `p-4 rounded-lg shadow-lg border ${
+  //   variant === "destructive" ? "bg-red-50 border-red-200" : "bg-white border-blue-100"
+  // }`
+
+  // // Create toast content
+  // let toastContent = ""
+  // if (title) {
+  //   toastContent += `<h4 class="${
+  //     variant === "destructive" ? "text-red-800" : "text-blue-800"
+  //   } font-medium">${title}</h4>`
+  // }
+  // toastContent += `<p class="${
+  //   variant === "destructive" ? "text-red-600" : "text-gray-600"
+  // } text-sm">${description}</p>`
+
   const toastElement = document.createElement("div")
-  toastElement.className = `p-4 rounded-lg shadow-lg border ${
-    variant === "destructive" ? "bg-red-50 border-red-200" : "bg-white border-blue-100"
-  }`
+  toastElement.className = `p-4 rounded-lg shadow-lg border ${variant === "destructive"
+      ? "bg-red-50 border-red-200"
+      : variant === "warning"
+        ? "bg-amber-50 border-amber-200"
+        : "bg-white border-blue-100"
+    }`
 
   // Create toast content
   let toastContent = ""
   if (title) {
-    toastContent += `<h4 class="${
-      variant === "destructive" ? "text-red-800" : "text-blue-800"
-    } font-medium">${title}</h4>`
+    toastContent += `<h4 class="${variant === "destructive"
+        ? "text-red-800"
+        : variant === "warning"
+          ? "text-amber-800"
+          : "text-blue-800"
+      } font-medium">${title}</h4>`
   }
-  toastContent += `<p class="${
-    variant === "destructive" ? "text-red-600" : "text-gray-600"
-  } text-sm">${description}</p>`
+  toastContent += `<p class="${variant === "destructive"
+      ? "text-red-600"
+      : variant === "warning"
+        ? "text-amber-700"
+        : "text-gray-600"
+    } text-sm">${description}</p>`
 
   toastElement.innerHTML = toastContent
   toastContainer.appendChild(toastElement)

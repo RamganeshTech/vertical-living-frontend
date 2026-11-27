@@ -1,4 +1,11 @@
+
+
+
+
+
+
 import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 // import { useGetLabourRateConfigCategories, useGetSingleLabourCostByCategoryName } from "../../../../../apiList/Quote Api/RateConfig Api/labourRateconfigApi";
 import type { EditorRoom } from "../../editor/editorModel";
 import type { EditorSelection } from "../../hooks/useStudioEditor";
@@ -7,14 +14,20 @@ import { formatIndianRupees } from "../../utils/studioFormatters";
 import type { MaterialOption } from "../types/studioVariant.types";
 import { useVariantMaterialOptions } from "../hooks/useVariantMaterialOptions";
 import type { VariantEdit } from "../utils/variantEdits";
+import { isHandPicked, MASTER_MATERIAL_ROLE } from "../utils/variantEdits";
+import type { MasterMaterialKey, StudioMasterMaterials } from "../../types/studio.types";
+
 import { LIGHT_CATALOG } from "../../catalog/lightingCatalog";
 import type { QuoteLine, StudioQuote } from "../../pricing/studioPricing";
 import { useGetLibraryDesignsForDropdown } from "../../../../../apiList/libraryDesign_api/librarydesignApi";
+import { hasBackPanel } from "../../production/cutList";
 
 /** Starting category names. The user can type any category; change these to match your material categories. */
 const FURNITURE_ROLES: { role: keyof FurnitureMaterials; label: string; category: string; unit: PriceUnit }[] = [
   { role: "carcassBoard", label: "Carcass board", category: "plywood", unit: "squareFoot" },
   // { role: "backPanel", label: "Back panel", category: "plywood", unit: "squareFoot" },
+  // Back panel (closed units only: wardrobe, TV unit, kitchen units, shoe rack, bookshelf, crockery, pooja …). Plywood brands only.
+  { role: "backPanel", label: "Back panel", category: "plywood", unit: "squareFoot" },
   { role: "shutterFinish", label: "Shutter finish", category: "outer laminate", unit: "squareFoot" },
   { role: "hinge", label: "Hinges", category: "hinges", unit: "piece" },
   { role: "drawerChannel", label: "channels", category: "channel", unit: "piece" },
@@ -37,6 +50,21 @@ export const cardClassName = "flex flex-col gap-3 rounded-xl border border-ash-l
 //   textureImageUrl: option.imageUrl, rateConfigurationItemId: option.value, rateConfigurationItemName: option.label,
 //   unitPrice: option.ratePerUnit, unit: option.unit,
 // });
+
+/** A "nothing chosen" MaterialSelection, used by every per-item Clear button. */
+const clearedSelection = (unit: PriceUnit): MaterialSelection => ({
+  materialType: "",
+  colour: "",
+  productName: "",
+  thickness: 0,
+  textureImageUrl: "",
+  libraryDesignId: null,
+  rateConfigurationItemId: null,
+  rateConfigurationItemName: "",
+  unitPrice: 0,
+  unit,
+});
+
 
 const toSelection = (option: MaterialOption, categoryName: string): MaterialSelection => {
   // console.log("📦 toSelection called:", { 
@@ -62,8 +90,19 @@ const toSelection = (option: MaterialOption, categoryName: string): MaterialSele
 
 // interface CurrentChoice { id: string | null; name: string; unitPrice: number; unit: PriceUnit }
 
-interface PricedLineInfo { quantity: number; unit: PriceUnit; unitPrice: number; amount: number }
-interface CurrentChoice { id: string | null; name: string; unitPrice: number; unit: PriceUnit; line?: PricedLineInfo }
+// interface PricedLineInfo { quantity: number; unit: PriceUnit; unitPrice: number; amount: number }
+// sheets / thickness: a plywood, back panel or laminate line priced in whole 8 × 4 ft sheets (cut list).
+interface PricedLineInfo { quantity: number; unit: PriceUnit; unitPrice: number; amount: number; sheets?: number | null; thickness?: number | null }
+// category: the material category the saved item was picked from (master pickers), so the list opens on it again.
+// imageUrl: the saved item's picture, shown when the item is not in the list that is open.
+
+//////////////////////////////CHANGES STARTED////////////////////////////
+// interface CurrentChoice { id: string | null; name: string; unitPrice: number; unit: PriceUnit; line?: PricedLineInfo; category?: string; imageUrl?: string }
+// thickness: the saved board's thickness (mm), shown beside the name in the dropdown.
+interface CurrentChoice { id: string | null; name: string; unitPrice: number; unit: PriceUnit; line?: PricedLineInfo; category?: string; imageUrl?: string; thickness?: number | null }
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
 
 const formatQuantity = (quantity: number) => String(Math.round(quantity * 100) / 100);
 const ROLE_RATE_PREFIX: Record<keyof FurnitureMaterials, string> = {
@@ -151,9 +190,31 @@ const RoomSummary = ({ room, lineByKey, onSelect }: { room: EditorRoom; lineByKe
 // };
 
 
+//////////////////////////////CHANGES STARTED////////////////////////////
+/** "18" → "18 mm", "18mm" stays "18mm"; empty, 0 or not a number → null (nothing shown). */
+const formatThicknessMm = (thickness: string | number | null | undefined): string | null => {
+  const text = thickness == null ? "" : String(thickness).trim();
+  if (!text || text === "0" || text === "NaN") return null;
+  if (/mm/i.test(text)) return text;
+  return Number.isFinite(Number(text)) ? `${text} mm` : text;
+};
 
-const SwatchSelect = ({ organizationId, category, unit, currentId, onPick }: {
+/** The thickness as a small badge, always visible (tablets have no hover, so the title tooltip is not enough). */
+const ThicknessBadge = ({ thickness }: { thickness: string | null }) =>
+  thickness ? <span className="shrink-0 self-start whitespace-nowrap rounded bg-action-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-action-primary">{thickness}</span> : null;
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
+
+const SwatchSelect = ({ organizationId, category, unit, currentId, onPick, savedChoice, onClear }: {
   organizationId: string; category: string; unit: PriceUnit; currentId: string | null; onPick: (selection: MaterialSelection) => void;
+  /** The saved choice, shown even when it is not in this category's list (so a saved brand always shows). */
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  // savedChoice?: { name: string; imageUrl?: string } | null;
+  savedChoice?: { name: string; imageUrl?: string; thickness?: number | null } | null;
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+  /** When given, a × button clears the choice. */
+  onClear?: () => void;
 }) => {
   const { options, isLoading } = useVariantMaterialOptions(organizationId, category, unit);
   const [isOpen, setIsOpen] = useState(false);
@@ -173,19 +234,59 @@ const SwatchSelect = ({ organizationId, category, unit, currentId, onPick }: {
 
   const current = options.find((option) => option.value === currentId);
   const visibleOptions = options.filter((option) => option.label.toLowerCase().includes(searchText.trim().toLowerCase()));
+  // A saved item not found in the open list (another category, or the list still loading) still shows by its saved name.
+  const shownSaved = !current && currentId && savedChoice?.name ? savedChoice : null;
+  const shownImageUrl = current?.imageUrl || shownSaved?.imageUrl || "";
+  const hasChoice = Boolean(currentId);
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  // Full brand name and thickness: shown on two lines (not cut off) and in the title when the mouse is over it.
+  const shownName = current ? current.productName : shownSaved ? shownSaved.name : "";
+  const shownThickness = formatThicknessMm(current ? current.thickness : shownSaved?.thickness);
+  const shownTitle = shownName ? `${shownName}${shownThickness ? ` · ${shownThickness}` : ""}` : undefined;
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
 
   return (
     <div ref={containerRef} className="relative">
-      <button type="button" onClick={() => setIsOpen((open) => !open)} aria-expanded={isOpen} className={`${selectClassName} flex items-center gap-2 text-left`}>
-        {current?.imageUrl ? <img src={current.imageUrl} alt="" className="h-8 w-8 rounded object-cover" /> : <span className="h-8 w-8 rounded bg-ash-lighter" />}
+
+      {/* //////////////////////////////CHANGES STARTED//////////////////////////// */}
+      {/* <button type="button" onClick={() => setIsOpen((open) => !open)} aria-expanded={isOpen} className={`${selectClassName} flex items-center gap-2 text-left ${hasChoice && onClear ? "pr-9" : ""}`}>
+        {shownImageUrl ? <img src={shownImageUrl} alt="" className="h-8 w-8 rounded object-cover" /> : <span className="h-8 w-8 rounded bg-ash-lighter" />}
         <span className="min-w-0 flex-1 truncate">
-          {current ? current.label : isLoading ? "Loading…" : options.length ? `Choose from ${options.length} items` : `No items in "${category}"`}
+          {current ? current.label : shownSaved ? shownSaved.name : isLoading ? "Loading…" : options.length ? `Choose from ${options.length} items` : `No items in "${category}"`}
         </span>
+      </button> */}
+      <button type="button" onClick={() => setIsOpen((open) => !open)} aria-expanded={isOpen} title={shownTitle} className={`${selectClassName} flex items-center gap-2 text-left ${hasChoice && onClear ? "pr-9" : ""}`}>
+        {shownImageUrl ? <img src={shownImageUrl} alt="" className="h-8 w-8 shrink-0 rounded object-cover" /> : <span className="h-8 w-8 shrink-0 rounded bg-ash-lighter" />}
+        <span className="line-clamp-2 min-w-0 flex-1 break-words leading-snug">
+          {shownName || (isLoading ? "Loading…" : options.length ? `Choose from ${options.length} items` : `No items in "${category}"`)}
+        </span>
+        <ThicknessBadge thickness={shownThickness} />
       </button>
+      {/* ///////////////////////////////CHAGNES ENDED//////////////////////////////////// */}
+      {hasChoice && onClear && (
+        <button
+          type="button"
+          onClick={(clickEvent) => { clickEvent.stopPropagation(); onClear(); setIsOpen(false); }}
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-text-muted hover:bg-action-danger/10 hover:text-action-danger"
+          aria-label="Clear the chosen item"
+          title="Clear"
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
       {isOpen && (
         // <div className="absolute left-0 right-0 z-20 mt-1 rounded-xl border border-ash-light bg-white p-2 shadow-lg">
         <div className="absolute left-0 right-0 z-50 mt-1 rounded-xl border border-ash-light bg-white p-2 shadow-lg">
           <input value={searchText} onChange={(changeEvent) => setSearchText(changeEvent.target.value)} placeholder="Search" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-action-primary" />
+          {/* Clear is inside the dropdown (first row), not a separate link under it. */}
+          {hasChoice && onClear && (
+            <button type="button" onClick={() => { onClear(); setIsOpen(false); }}
+              className="mt-2 flex w-full items-center gap-2 rounded-lg border border-dashed border-action-danger/40 px-2 py-1.5 text-left text-xs font-semibold text-action-danger hover:bg-action-danger/10">
+              <X size={14} aria-hidden="true" /> Clear selection{shownSaved || current ? ` (${current ? current.label : shownSaved?.name})` : ""}
+            </button>
+          )}
           <div className="mt-2 grid max-h-72 grid-cols-3 gap-2 overflow-y-auto">
             {visibleOptions.map((option) => (
               <button
@@ -193,9 +294,19 @@ const SwatchSelect = ({ organizationId, category, unit, currentId, onPick }: {
                 type="button"
                 onClick={() => { onPick(toSelection(option, category)); setIsOpen(false); }}
                 className={`flex flex-col gap-1 rounded-lg border p-1.5 text-left text-[11px] hover:border-action-primary ${option.value === currentId ? "border-action-primary" : "border-ash-light"}`}
+                //////////////////////////////CHANGES STARTED////////////////////////////
+                title={`${option.productName}${formatThicknessMm(option.thickness) ? ` · ${formatThicknessMm(option.thickness)}` : ""} — ${formatIndianRupees(option.ratePerUnit)}/${UNIT_SHORT[option.unit] ?? option.unit}`}
+              ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
               >
                 {option.imageUrl ? <img src={option.imageUrl} alt="" loading="lazy" className="h-16 w-full rounded object-cover" /> : <span className="h-16 w-full rounded bg-ash-lighter" />}
-                <span className="line-clamp-2 font-semibold text-text-strong">{option.label}</span>
+                {/* <span className="line-clamp-2 font-semibold text-text-strong">{option.label}</span> */}
+                {/* //////////////////////////////CHANGES STARTED//////////////////////////// */}
+                {/* <span className="line-clamp-2 font-semibold text-text-strong">{option.label}</span> */}
+                {/* The full brand name (no cut-off), then the thickness in mm on its own line. */}
+                <span className="break-words font-semibold leading-snug text-text-strong">{option.productName}</span>
+                <ThicknessBadge thickness={formatThicknessMm(option.thickness)} />
+                {/* ///////////////////////////////CHAGNES ENDED//////////////////////////////////// */}
                 <span className="tabular-nums text-text-muted">{formatIndianRupees(option.ratePerUnit)}/{UNIT_SHORT[option.unit] ?? option.unit}</span>
               </button>
             ))}
@@ -253,11 +364,64 @@ const LibrarySwatchSelect = ({ organizationId, currentLibraryDesignId, currentIm
 // --- END LIBRARY SWATCH PICKER ----------------------------------------------------------
 
 /** A category box (any material category) and the products in it with their rates. */
-const MaterialPicker = ({ organizationId, label, defaultCategory, unit, current, onPick }: {
+//////////////////CHANGES STARTED //////////////////////////
+/**
+ * The quantity of one furniture material in an input box, filled with the calculated quantity (sheets for plywood,
+ * back panel and laminate). Typing a different number prices that number; "Use calculated" goes back.
+ */
+const QuantityInput = ({ value, isTyped, unitLabel, onChange, label }: { value: number; isTyped: boolean; unitLabel: string; onChange: (value: number | null) => void; label: string }) => (
+  <span className="inline-flex items-center gap-1">
+    <input
+      type="number"
+      min={0}
+      step={unitLabel === "pc" ? 1 : 0.01}
+      key={`${value}-${isTyped}`}
+      defaultValue={value}
+      onBlur={(focusEvent) => {
+        const typed = Number(focusEvent.currentTarget.value);
+        if (!Number.isFinite(typed) || typed < 0) return;
+        if (typed !== value) onChange(unitLabel === "pc" ? Math.round(typed) : typed);
+      }}
+      onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter") keyEvent.currentTarget.blur(); }}
+      aria-label={`${label} quantity`}
+      title="Quantity used for the price. Change it if the calculated quantity is wrong."
+      className={`w-16 rounded-md border px-1.5 py-0.5 text-right text-xs tabular-nums outline-none focus:ring-2 focus:ring-action-primary ${isTyped ? "border-orange-400 bg-orange-50 font-bold text-orange-900" : "border-gray-300 bg-white text-text-main"}`}
+    />
+    <span>{unitLabel}</span>
+    {isTyped && (
+      <button type="button" onClick={() => onChange(null)} className="text-[11px] font-semibold text-action-primary hover:underline" title="Go back to the quantity calculated from the design">
+        Use calculated
+      </button>
+    )}
+  </span>
+);
+
+// const MaterialPicker = ({ organizationId, label, defaultCategory, unit, current, onPick, onClear }: {
+//   organizationId: string; label: string; defaultCategory: string; unit: PriceUnit; current: CurrentChoice | null; onPick: (selection: MaterialSelection) => void;
+//   onClear?: () => void;
+// }) => {
+const MaterialPicker = ({ organizationId, label, defaultCategory, unit, current, onPick, onClear, quantity }: {
   organizationId: string; label: string; defaultCategory: string; unit: PriceUnit; current: CurrentChoice | null; onPick: (selection: MaterialSelection) => void;
+  onClear?: () => void;
+  /** Furniture materials only (not the whole-home pickers): the quantity in an input box. */
+  quantity?: { isTyped: boolean; onChange: (value: number | null) => void };
 }) => {
-  const [typedCategory, setTypedCategory] = useState(defaultCategory);
-  const [category, setCategory] = useState(defaultCategory);
+  // The name already ends with the thickness for most boards ("… 710 · 16"): do not add it twice.
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  // const nameWithThickness = (name: string, thickness: number | null | undefined) => (thickness && !name.includes(String(thickness)) ? `${name} · ${thickness}` : name);
+  const nameWithThickness = (name: string, thickness: number | null | undefined) => (thickness ? `${name} · ${formatThicknessMm(thickness)}` : name);
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+  /////////////////////////CHGNES ENDED/////////////////////////
+  // Opens on the category the saved item came from (when known), so the saved item is in the list and shows.
+  const [typedCategory, setTypedCategory] = useState(current?.category || defaultCategory);
+  const [category, setCategory] = useState(current?.category || defaultCategory);
+  // The saved choice can arrive after the picker is shown (save, server reload): open on its category then too.
+  const savedCategory = current?.id ? current.category : undefined;
+  useEffect(() => {
+    if (!savedCategory) return;
+    setCategory(savedCategory);
+    setTypedCategory(savedCategory);
+  }, [savedCategory]);
   const commitCategory = () => setCategory(typedCategory.trim());
   return (
     <div className="flex flex-col gap-1.5">
@@ -275,17 +439,45 @@ const MaterialPicker = ({ organizationId, label, defaultCategory, unit, current,
         />
       </div>
       {/* {category && <OptionSelect organizationId={organizationId} category={category} unit={unit} currentId={current?.id ?? null} onPick={onPick} />} */}
-      {category && <SwatchSelect organizationId={organizationId} category={category} unit={unit} currentId={current?.id ?? null} onPick={onPick} />}
-
-      {current && (
-        <p className="text-xs text-text-muted">
-          {!current.id
-            ? "Not chosen yet, so not priced"
-            : current.line
-              ? `${current.name} — ${formatQuantity(current.line.quantity)} ${UNIT_SHORT[current.line.unit] ?? current.line.unit} × ${formatIndianRupees(current.line.unitPrice)} = ${formatIndianRupees(current.line.amount)}`
-              : `${current.name} — ${formatIndianRupees(current.unitPrice)}/${UNIT_SHORT[current.unit] ?? current.unit}`}
-        </p>
+      {category && (
+        <SwatchSelect organizationId={organizationId} category={category} unit={unit} currentId={current?.id ?? null} onPick={onPick}
+          // savedChoice={current?.id ? { name: current.name, imageUrl: current.imageUrl } : null} onClear={onClear} />
+          //////////////////////////////CHANGES STARTED////////////////////////////
+          savedChoice={current?.id ? { name: current.name, imageUrl: current.imageUrl, thickness: current.thickness ?? current.line?.thickness ?? null } : null} onClear={onClear} />
+        ///////////////////////////////CHAGNES ENDED////////////////////////////////////
       )}
+
+      {/* //////////////////CHANGES STARTED ////////////////////////// */}
+      {/* Furniture materials: the quantity is an input box (filled with the calculated quantity). */}
+      {quantity && current?.line ? (
+        <p className="flex flex-wrap items-center gap-1 text-xs text-text-muted">
+          <span>{current.id ? nameWithThickness(current.name, current.line.thickness) : "Not chosen yet (sample rate)"} —</span>
+          <QuantityInput label={label} value={current.line.sheets ?? Math.round(current.line.quantity * 100) / 100} isTyped={quantity.isTyped}
+            unitLabel={current.line.sheets != null ? "pc" : UNIT_SHORT[current.line.unit] ?? current.line.unit} onChange={quantity.onChange} />
+          <span>× {formatIndianRupees(current.line.unitPrice)} = {formatIndianRupees(current.line.amount)}</span>
+        </p>
+      ) : (
+        <>
+          {/* /////////////////////////CHGNES ENDED///////////////////////// */}
+          {current && (
+            <p className="text-xs text-text-muted">
+              {!current.id
+                ? "Not chosen yet, so not priced"
+                // Sheet lines: "Century Club Prime BWP 710 · 16 — 2 pc × ₹143 = ₹9,152" (2 × 32 sqft × ₹143), with the sqft below.
+                : current.line && current.line.sheets
+                  ? `${current.name}${""} — ${current.line.sheets} pc × ${formatIndianRupees(current.line.unitPrice)} = ${formatIndianRupees(current.line.amount)}`
+                  : current.line
+                    ? `${current.name} — ${formatQuantity(current.line.quantity)} ${UNIT_SHORT[current.line.unit] ?? current.line.unit} × ${formatIndianRupees(current.line.unitPrice)} = ${formatIndianRupees(current.line.amount)}`
+                    : `${current.name} — ${formatIndianRupees(current.unitPrice)}/${UNIT_SHORT[current.unit] ?? current.unit}`}
+            </p>
+          )}
+          {/* //////////////////CHANGES STARTED ////////////////////////// */}
+        </>
+      )}
+      {/* /////////////////////////CHGNES ENDED///////////////////////// */}
+      {current?.id && current.line?.sheets ? (
+        <p className="text-[11px] text-text-muted">{current.line.sheets} sheet{current.line.sheets === 1 ? "" : "s"} (8 × 4 ft) × 32 sqft = {formatQuantity(current.line.quantity)} sqft, from the cut list (wastage included)</p>
+      ) : null}
     </div>
   );
 };
@@ -433,16 +625,117 @@ const parseTarget = (value: string): EditorSelection => {
   return null;
 };
 
-const choiceOf = (part: { rateConfigurationItemId: string | null; rateConfigurationItemName: string; unitPrice: number; unit: PriceUnit; productName?: string }): CurrentChoice => ({
-  id: part.rateConfigurationItemId, name: part.productName || part.rateConfigurationItemName, unitPrice: part.unitPrice, unit: part.unit,
+
+
+//////////////////////////////CHANGES STARTED////////////////////////////
+// const choiceOf = (part: { rateConfigurationItemId: string | null; rateConfigurationItemName: string; unitPrice: number; unit: PriceUnit; productName?: string }): CurrentChoice => ({
+//   id: part.rateConfigurationItemId, name: part.productName || part.rateConfigurationItemName, unitPrice: part.unitPrice, unit: part.unit,
+// });
+// thickness: plywood / back panel / laminate boards keep their thickness, so the dropdown shows "18 mm".
+const choiceOf = (part: { rateConfigurationItemId: string | null; rateConfigurationItemName: string; unitPrice: number; unit: PriceUnit; productName?: string; thickness?: number | null }): CurrentChoice => ({
+  id: part.rateConfigurationItemId, name: part.productName || part.rateConfigurationItemName, unitPrice: part.unitPrice, unit: part.unit, thickness: part.thickness ?? null,
 });
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
 
 
+
+const MASTER_PICKERS: { key: MasterMaterialKey; label: string; category: string }[] = [
+  { key: "plywood", label: "Plywood (carcass)", category: "plywood" },
+  { key: "outerLaminate", label: "Outer laminate (shutters)", category: "outer laminate" },
+  { key: "innerLaminate", label: "Inner laminate", category: "inner laminate" },
+  //////////////////CHANGES STARTED //////////////////////////
+  // Back panel: plywood brands; applied only to furniture that has a back panel (wardrobe yes, bed no).
+  { key: "backPanel", label: "Back panel (plywood)", category: "plywood" },
+  /////////////////////////CHGNES ENDED/////////////////////////
+];
+
+/**
+ * Whole-home plywood and laminates. Picking one applies it to every furniture of every room, except the furniture
+ * whose material was chosen by hand (for that furniture, or with the room tick), unless the tick below is on.
+ * Inner laminate is not priced in the studio: it is saved and passed to the internal quote.
+ */
+// const MasterMaterialsSection = ({ organizationId, rooms, masterMaterials, onPickMaster }: {
+const MasterMaterialsSection = ({ organizationId, rooms, masterMaterials, onPickMaster, quote }: {
+  /** Live quote: the whole-home sheet totals come from its lines. */
+  quote?: StudioQuote | null;
+  organizationId: string;
+  rooms: EditorRoom[];
+  masterMaterials: StudioMasterMaterials;
+  onPickMaster: (key: MasterMaterialKey, selection: MaterialSelection | null, replaceHandPicked: boolean) => void;
+}) => {
+  const [replaceHandPicked, setReplaceHandPicked] = useState(false);
+  // Whole-home sheets: each furniture's own whole sheets (cut list) added up. "44 pc × ₹143 = ₹2,01,344".
+  const allLines = quote?.rooms.flatMap((roomQuote) => roomQuote.lines) ?? [];
+  const sheetTotalOf = (key: MasterMaterialKey) => {
+    const picked = allLines.filter((line) => line.sheets != null && line.isIncluded
+      //////////////////CHANGES STARTED //////////////////////////
+      // && (key === "plywood" ? line.rateKey.startsWith("carcass.") : key === "outerLaminate" ? line.rateKey.startsWith("shutter.") : line.rateKey.startsWith("carcass.")));
+      && (key === "plywood" ? line.rateKey.startsWith("carcass.") : key === "outerLaminate" ? line.rateKey.startsWith("shutter.") : key === "backPanel" ? line.rateKey === "backPanel" : line.rateKey.startsWith("carcass.")));
+    /////////////////////////CHGNES ENDED/////////////////////////
+    const sheets = picked.reduce((total, line) => total + (line.sheets ?? 0), 0);
+    const amount = picked.reduce((total, line) => total + line.amount, 0);
+    const rates = [...new Set(picked.map((line) => line.unitPrice))];
+    return { sheets, amount, rate: rates.length === 1 ? rates[0] : null };
+  };
+  const handPickedCount = (key: MasterMaterialKey): number => {
+    const role = MASTER_MATERIAL_ROLE[key];
+    if (!role) return 0;
+    return rooms.reduce((count, room) => count + room.furniture.filter((item) => item.pricingMethod !== "rateConfigurationItem" && isHandPicked(item.materialOverrides?.[role])).length, 0);
+  };
+  return (
+    <section className={cardClassName}>
+      <div>
+        <h3 className="text-sm font-bold text-text-strong">Whole home: plywood and laminates</h3>
+        <p className="text-xs text-text-muted">Applied to every furniture in every room. A furniture you change one by one keeps its own choice.</p>
+      </div>
+      {MASTER_PICKERS.map(({ key, label, category }) => {
+        const chosen = masterMaterials[key];
+        const keptCount = handPickedCount(key);
+        return (
+          <div key={key} className="flex flex-col gap-1">
+            {/* key: the picker opens again on the saved item's category once the saved choice is loaded. */}
+            {/* <MaterialPicker key={`${key}-${chosen?.materialType ?? ""}`} organizationId ... */}
+            {/* The saved item's id is in the key too: after a save the picker opens again on the saved choice. */}
+            <MaterialPicker key={`${key}-${chosen?.materialType ?? ""}-${chosen?.rateConfigurationItemId ?? ""}`} organizationId={organizationId} label={label} defaultCategory={category} unit="squareFoot"
+              current={chosen ? { ...choiceOf(chosen), category: chosen.materialType || category, imageUrl: chosen.textureImageUrl } : { id: null, name: "", unitPrice: 0, unit: "squareFoot" }}
+              onPick={(picked) => onPickMaster(key, toMasterSelection(picked), replaceHandPicked)}
+              onClear={() => onPickMaster(key, null, false)} />
+            <div className="flex items-center justify-between gap-2 text-[11px] text-text-muted">
+              <span>{MASTER_MATERIAL_ROLE[key] ? (keptCount > 0 && !replaceHandPicked ? `${keptCount} furniture chosen one by one keep their own` : "") : "Saved for the internal quote (not priced in the studio)"}</span>
+              {/* The Clear link is now inside the dropdown (× and "Clear selection"). */}
+              {/* {chosen && (
+                <button type="button" onClick={() => onPickMaster(key, null, false)} className="font-semibold text-action-danger hover:underline">Clear</button>
+              )} */}
+            </div>
+            {(() => {
+              const total = sheetTotalOf(key);
+              if (total.sheets <= 0) return null;
+              if (key === "innerLaminate") return <p className="text-[11px] font-semibold text-text-strong">Whole home: {total.sheets} pc (one per plywood sheet, for the internal quote)</p>;
+              return (
+                <p className="text-[11px] font-semibold text-text-strong">
+                  Whole home: {total.sheets} pc{total.rate != null ? ` × ${formatIndianRupees(total.rate)}` : ""} = {formatIndianRupees(total.amount)}
+                  <span className="block font-normal text-text-muted">{total.sheets} × 32 sqft = {formatQuantity(total.sheets * 32)} sqft{total.rate == null ? " · different rates in different furniture" : ""}</span>
+                </p>
+              );
+            })()}
+          </div>
+        );
+      })}
+      <label className="flex items-center gap-2 text-xs text-text-muted">
+        <input type="checkbox" checked={replaceHandPicked} onChange={(changeEvent) => setReplaceHandPicked(changeEvent.target.checked)} />
+        Also replace the furniture chosen one by one
+      </label>
+    </section>
+  );
+};
+
+const toMasterSelection = (picked: MaterialSelection): MaterialSelection => ({ ...picked, appliedBy: "master" });
 
 export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
   onSelectRoom, selection, onSelect, onApply, quote,
   // additionalCharges
   // , onChangeAdditionalCharges 
+  masterMaterials, onPickMaster,
 }: {
   organizationId: string;
   rooms: EditorRoom[];
@@ -452,6 +745,9 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
   onSelect: (selection: EditorSelection) => void;
   onApply: (edit: VariantEdit) => void;
   quote: StudioQuote | null;
+  /** Whole-home plywood / laminates; the section shows only when both are given. */
+  masterMaterials?: StudioMasterMaterials;
+  onPickMaster?: (key: MasterMaterialKey, selection: MaterialSelection | null, replaceHandPicked: boolean) => void;
   // additionalCharges: AdditionalCharge[];
   // onChangeAdditionalCharges: (next: AdditionalCharge[]) => void;   // ← new
 
@@ -466,7 +762,8 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
   const lineByPrefix = (itemKey: string, rateKeyPrefix: string) => roomLines.find((line) => line.lineKey.startsWith(`${itemKey}-`) && line.rateKey.startsWith(rateKeyPrefix));
   const withLine = (choice: CurrentChoice, line: PricedLineInfo | undefined): CurrentChoice => ({
     ...choice,
-    line: line ? { quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice, amount: line.amount } : quote ? { quantity: 0, unit: choice.unit, unitPrice: choice.unitPrice, amount: 0 } : undefined,
+    // line: line ? { quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice, amount: line.amount } : quote ? { quantity: 0, unit: choice.unit, unitPrice: choice.unitPrice, amount: 0 } : undefined,
+    line: line ? { quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice, amount: line.amount, sheets: line.sheets ?? null, thickness: line.thickness ?? null } : quote ? { quantity: 0, unit: choice.unit, unitPrice: choice.unitPrice, amount: 0 } : undefined,
   });
 
   const renderTarget = () => {
@@ -479,6 +776,9 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
       const furnitureMaterialTotal =
         FURNITURE_ROLES.reduce((sum, { role }) => sum + (lineByPrefix(item.clientKey, ROLE_RATE_PREFIX[role])?.amount ?? 0), 0) +
         item.accessories.reduce((sum, accessory) => sum + Math.round((accessory.quantity || 1) * accessory.unitPrice * 100) / 100, 0);
+      // Back panel only on closed units; factory fabrication shown in sqft and sheets.
+      const furnitureRoles = FURNITURE_ROLES.filter(({ role }) => role !== "backPanel" || hasBackPanel(item.furnitureType) || Boolean(lineByPrefix(item.clientKey, "backPanel")));
+      const fabricationLine = lineByKey(`${item.clientKey}-fabrication`);
 
 
       return (
@@ -506,7 +806,8 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
               );
             })} */}
 
-            {FURNITURE_ROLES.map(({ role, label, category, unit }) => {
+            {/* {FURNITURE_ROLES.map(({ role, label, category, unit }) => { */}
+            {furnitureRoles.map(({ role, label, category, unit }) => {
               const override = item.materialOverrides?.[role];
               const effective = override?.rateConfigurationItemId ? override : room.furnitureMaterials[role];
               // Outer laminate (shutterFinish): rate-config item gives price/name only; texture now comes
@@ -516,12 +817,26 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
                 <div key={`${item.clientKey}-${role}`} className="flex flex-col gap-2">
                   <MaterialPicker organizationId={organizationId} label={label} defaultCategory={category} unit={unit}
                     current={withLine(choiceOf(effective), lineByPrefix(item.clientKey, ROLE_RATE_PREFIX[role]))}
+                    //////////////////CHANGES STARTED //////////////////////////
+                    quantity={{
+                      isTyped: item.materialQuantities?.[role] != null,
+                      onChange: (value) => onApply({ kind: "furnitureQuantity", roomKey, furnitureKeys: [item.clientKey], role, quantity: value }),
+                    }}
+                    /////////////////////////CHGNES ENDED/////////////////////////
                     onPick={(picked) => onApply({
                       kind: "furnitureMaterial", roomKey, furnitureKeys, role,
                       // LIBRARY TEXTURE: keep the library swatch image/id when only the rate item changes.
                       // Remove this ternary (just use `picked`) to let the rate item's own image win again.
-                      selection: isOuterLaminate ? { ...picked, textureImageUrl: effective.textureImageUrl, libraryDesignId: effective.libraryDesignId ?? null } : picked,
-                    })} />
+                      selection: {
+                        ...(isOuterLaminate ? { ...picked, textureImageUrl: effective.textureImageUrl, libraryDesignId: effective.libraryDesignId ?? null } : picked),
+                        appliedBy: applyToAllFurniture ? "room" : "furniture",
+                      },
+                    })}
+                    onClear={() => onApply({
+                      kind: "furnitureMaterial", roomKey, furnitureKeys, role,
+                      selection: { ...clearedSelection(unit), appliedBy: applyToAllFurniture ? "room" : "furniture" },
+                    })}
+                  />
                   {/* LIBRARY TEXTURE: remove this block to go back to rate-config-image-only */}
                   {isOuterLaminate && (
                     <LibrarySwatchSelect
@@ -534,6 +849,13 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
                 </div>
               );
             })}
+            {fabricationLine && (
+              <div className="rounded-lg border border-ash-light bg-ash-lighter/40 p-2 text-xs">
+                <p className="font-bold uppercase tracking-wide text-text-muted">Factory fabrication</p>
+                <p className="text-text-strong">{formatQuantity(fabricationLine.quantity / 32)} sheets × 32 sqft = {formatQuantity(fabricationLine.quantity)} sqft × {formatIndianRupees(fabricationLine.unitPrice)} = {formatIndianRupees(fabricationLine.amount)}</p>
+                <p className="text-[11px] text-text-muted">{fabricationLine.working}</p>
+              </div>
+            )}
           </section>
           {/* <section className={cardClassName}>
             <h3 className="text-sm font-bold text-text-strong">Labour</h3>
@@ -545,7 +867,9 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
               <div key={`${item.clientKey}-accessory-${index}`} className="flex flex-col gap-2 rounded-lg border border-ash-light p-2">
                 <MaterialPicker organizationId={organizationId} label={accessory.label || accessory.accessoryType} defaultCategory={accessory.accessoryType === "customMaterial" ? "" : accessory.accessoryType} unit="piece"
                   current={withLine(choiceOf(accessory), { quantity: accessory.quantity || 1, unit: "piece", unitPrice: accessory.unitPrice, amount: Math.round((accessory.quantity || 1) * accessory.unitPrice * 100) / 100 })}
-                  onPick={(picked) => onApply({ kind: "accessory", roomKey, furnitureKey: item.clientKey, index, selection: picked })} />
+                  onPick={(picked) => onApply({ kind: "accessory", roomKey, furnitureKey: item.clientKey, index, selection: picked })}
+                  onClear={() => onApply({ kind: "accessory", roomKey, furnitureKey: item.clientKey, index, remove: true })} 
+                  />
                 <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
                   <label className="flex items-center gap-2">Qty
                     <input type="number" min={1} value={accessory.quantity || 1}
@@ -572,7 +896,8 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
             <MaterialPicker key={`${room.clientKey}-${wall.label}-${layerIndex}`} organizationId={organizationId}
               label={`${layer.layerType}${wall.layers.length > 1 ? ` (layer ${layerIndex + 1})` : ""}`} defaultCategory={WALL_CATEGORY[layer.layerType] ?? ""} unit="squareFoot"
               current={withLine(choiceOf(layer), lineByKey(`${wall.label}-${layer._id ?? layerIndex}`))}
-              onPick={(picked) => onApply({ kind: "wallLayer", roomKey, wallLabel: wall.label, layerIndex, selection: picked })} />
+              onPick={(picked) => onApply({ kind: "wallLayer", roomKey, wallLabel: wall.label, layerIndex, selection: picked })}
+              onClear={() => onApply({ kind: "wallLayer", roomKey, wallLabel: wall.label, layerIndex, selection: clearedSelection("squareFoot") })} />
           ))}
         </section>
       );
@@ -583,10 +908,14 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
           <h3 className="text-sm font-bold text-text-strong">Floor</h3>
           {room.floor.finishType === "existing" && <p className="text-xs text-text-muted">The floor finish is "Existing", so it is not priced. Choose a floor finish in the studio design first.</p>}
           <MaterialPicker key={`${roomKey}-floor`} organizationId={organizationId} label="Floor finish" defaultCategory="floor tiles" unit="squareFoot" current={withLine(choiceOf(room.floor), lineByKey("floor"))}
-            onPick={(picked) => onApply({ kind: "floor", roomKey, part: "floor", selection: picked })} />
+            onPick={(picked) => onApply({ kind: "floor", roomKey, part: "floor", selection: picked })} 
+            onClear={() => onApply({ kind: "floor", roomKey, part: "floor", selection: clearedSelection("squareFoot") })} 
+            />
           {room.floor.skirting.material !== "none" && (
             <MaterialPicker key={`${roomKey}-skirting`} organizationId={organizationId} label="Skirting" defaultCategory="skirting" unit="runningFoot" current={withLine(choiceOf(room.floor.skirting), lineByKey("skirting"))}
-              onPick={(picked) => onApply({ kind: "floor", roomKey, part: "skirting", selection: picked })} />
+              onPick={(picked) => onApply({ kind: "floor", roomKey, part: "skirting", selection: picked })} 
+              onClear={() => onApply({ kind: "floor", roomKey, part: "skirting", selection: clearedSelection("runningFoot") })} 
+              />
           )}
         </section>
       );
@@ -597,11 +926,15 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
         <section className={cardClassName}>
           <h3 className="text-sm font-bold text-text-strong">Ceiling</h3>
           <MaterialPicker key={`${roomKey}-ceiling`} organizationId={organizationId} label="False ceiling" defaultCategory="false ceiling" unit="squareFoot" current={withLine(choiceOf(room.ceiling), lineByKey("ceiling"))}
-            onPick={(picked) => onApply({ kind: "ceiling", roomKey, part: "ceiling", selection: picked })} />
+            onPick={(picked) => onApply({ kind: "ceiling", roomKey, part: "ceiling", selection: picked })}
+            onClear={() => onApply({ kind: "ceiling", roomKey, part: "ceiling", selection: clearedSelection("squareFoot") })} 
+            />
           {room.ceiling.hasCoveLight && (
             // <MaterialPicker key={`${roomKey}-cove`} organizationId={organizationId} label="Cove light" defaultCategory="cove light" unit="runningFoot" current={withLine(choiceOf(room.ceiling.coveLight), lineByKey("cove"))}
-            <MaterialPicker key={`${roomKey}-cove`} organizationId={organizationId} label="Cove light" defaultCategory="cove light" unit="piece" current={withLine(choiceOf(room.ceiling.coveLight), lineByKey("cove"))} 
-              onPick={(picked) => onApply({ kind: "ceiling", roomKey, part: "coveLight", selection: picked })} />
+            <MaterialPicker key={`${roomKey}-cove`} organizationId={organizationId} label="Cove light" defaultCategory="cove light" unit="piece" current={withLine(choiceOf(room.ceiling.coveLight), lineByKey("cove"))}
+              onPick={(picked) => onApply({ kind: "ceiling", roomKey, part: "coveLight", selection: picked })}
+              onClear={() => onApply({ kind: "ceiling", roomKey, part: "coveLight", selection: clearedSelection("piece") })} 
+              />
           )}
         </section>
       );
@@ -699,10 +1032,13 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
 
           <MaterialPicker key={`${light.clientKey}-fitting`} organizationId={organizationId} label="Fitting" defaultCategory="lights" unit="piece"
             current={withLine(choiceOf(light), lineByKey(light.clientKey))}
-            onPick={(picked) => onApply({ kind: "light", roomKey, lightKeys, part: "fitting", selection: picked })} />
+            onPick={(picked) => onApply({ kind: "light", roomKey, lightKeys, part: "fitting", selection: picked })} 
+            onClear={() => onApply({ kind: "light", roomKey, lightKeys, part: "fitting", selection: clearedSelection("piece") })} />
+
           <MaterialPicker key={`${light.clientKey}-wiring`} organizationId={organizationId} label="Wiring" defaultCategory="wiring" unit="piece"
             current={withLine(choiceOf(light.wiring), lineByKey(`${light.clientKey}-wiring`))}
-            onPick={(picked) => onApply({ kind: "light", roomKey, lightKeys, part: "wiring", selection: picked })} />
+            onPick={(picked) => onApply({ kind: "light", roomKey, lightKeys, part: "wiring", selection: picked })} 
+            onClear={() => onApply({ kind: "light", roomKey, lightKeys, part: "wiring", selection: clearedSelection("piece") })} />
         </section>
       );
     }
@@ -719,7 +1055,8 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
             Apply to all points of this type in this room
           </label>
           <MaterialPicker key={point.clientKey} organizationId={organizationId} label="Product" defaultCategory="switches" unit="piece" current={withLine(choiceOf(point), lineByKey(point.clientKey))}
-            onPick={(picked) => onApply({ kind: "point", roomKey, pointKeys, selection: picked })} />
+            onPick={(picked) => onApply({ kind: "point", roomKey, pointKeys, selection: picked })} 
+            onClear={() => onApply({ kind: "point", roomKey, pointKeys, selection: clearedSelection("piece") })} />
         </section>
       );
     }
@@ -732,7 +1069,9 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
           <h3 className="text-sm font-bold text-text-strong">{opening.code || opening.openingType}</h3>
           <MaterialPicker key={opening.clientKey} organizationId={organizationId} label="Product" defaultCategory={opening.openingType === "door" ? "doors" : "windows"} unit={unit}
             current={withLine(opening.materialSelection ? choiceOf(opening.materialSelection) : { id: null, name: "", unitPrice: 0, unit }, lineByKey(`${opening.clientKey}-opening.${opening.openingType}`))}
-            onPick={(picked) => onApply({ kind: "opening", roomKey, openingKey: opening.clientKey, selection: picked })} />
+            onPick={(picked) => onApply({ kind: "opening", roomKey, openingKey: opening.clientKey, selection: picked })} 
+            onClear={() => onApply({ kind: "opening", roomKey, openingKey: opening.clientKey, selection: clearedSelection(unit) })} 
+            />
         </section>
       );
     }
@@ -743,7 +1082,8 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
         <section className={cardClassName}>
           <h3 className="text-sm font-bold text-text-strong">{item.label || item.decorType}</h3>
           <MaterialPicker key={item.clientKey} organizationId={organizationId} label="Product" defaultCategory="decor" unit="piece" current={withLine(choiceOf(item), lineByKey(item.clientKey))}
-            onPick={(picked) => onApply({ kind: "decor", roomKey, decorKey: item.clientKey, selection: picked })} />
+            onPick={(picked) => onApply({ kind: "decor", roomKey, decorKey: item.clientKey, selection: picked })} 
+            onClear={() => onApply({ kind: "decor", roomKey, decorKey: item.clientKey, selection: clearedSelection("piece") })} />
         </section>
       );
     }
@@ -755,6 +1095,8 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
   return (
     <div className="flex flex-col gap-4">
       <datalist id={CATEGORY_LIST_ID}>{CATEGORY_SUGGESTIONS.map((suggestion) => <option key={suggestion} value={suggestion} />)}</datalist>
+      {/* {masterMaterials && onPickMaster && <MasterMaterialsSection organizationId={organizationId} rooms={rooms} masterMaterials={masterMaterials} onPickMaster={onPickMaster} />} */}
+      {masterMaterials && onPickMaster && <MasterMaterialsSection organizationId={organizationId} rooms={rooms} masterMaterials={masterMaterials} onPickMaster={onPickMaster} quote={quote} />}
       <select value={room?.clientKey ?? ""} onChange={(changeEvent) => onSelectRoom(changeEvent.target.value || null)} className={selectClassName} aria-label="Room">
         <option value="">All rooms</option>
         {rooms.map((candidate) => <option key={candidate.clientKey} value={candidate.clientKey}>{candidate.name}</option>)}
@@ -776,6 +1118,25 @@ export const VariantMaterialPanel = ({ organizationId, rooms, selectedRoomKey,
       )}
       {renderTarget()}
       {room && <RoomSummary room={room} lineByKey={lineByKey} onSelect={onSelect} />}
+      {/* Material total after the room-wise amounts: every included priced line of each room, then the whole home. */}
+      {quote && quote.rooms.length > 0 && (
+        <section className={cardClassName}>
+          <h3 className="text-sm font-bold text-text-strong">Material total by room</h3>
+          {quote.rooms.map((roomQuote) => {
+            const materialAmount = roomQuote.lines.filter((line) => line.isIncluded && line.rateKey !== "fabrication.edgeBanding").reduce((total, line) => total + line.amount, 0);
+            return (
+              <p key={roomQuote.roomKey} className={`flex justify-between text-xs ${roomQuote.roomKey === room?.clientKey ? "font-bold text-text-strong" : "text-text-muted"}`}>
+                <span>{roomQuote.roomName}</span><span className="tabular-nums">{formatIndianRupees(materialAmount)}</span>
+              </p>
+            );
+          })}
+          <p className="flex justify-between border-t border-ash-light pt-1 text-xs font-bold text-text-strong">
+            <span>Total material</span>
+            <span className="tabular-nums">{formatIndianRupees(quote.rooms.reduce((total, roomQuote) => total + roomQuote.lines.filter((line) => line.isIncluded && line.rateKey !== "fabrication.edgeBanding").reduce((sum, line) => sum + line.amount, 0), 0))}</span>
+          </p>
+          <p className="text-[11px] text-text-muted">At the material rates, before margin, labour, fabrication and GST.</p>
+        </section>
+      )}
       {/* <AdditionalChargesSection charges={additionalCharges} onChange={onChangeAdditionalCharges} /> */}
     </div>
   );

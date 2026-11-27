@@ -1,3 +1,6 @@
+
+//  md sir version
+
 import {
   ACESFilmicToneMapping, Box3, BoxGeometry, BufferGeometry, Color,
   DirectionalLight, EdgesGeometry, Float32BufferAttribute, Group, HemisphereLight,
@@ -85,12 +88,43 @@ const furnitureCandidateFields = (drag: DragState) => ({ ...drag.originalShape, 
 /** Shell = everything but furnishings; furnishings = units, decor and the room's furniture finishes. */
 const shellSignatureOf = (room: EditorRoom): string => JSON.stringify({ ...room, furniture: null, decorItems: null, furnitureMaterials: null, name: null, lights: null, electricalPoints: null, lightingMode: null });
 // const furnishingSignatureOf = (room: EditorRoom): string => JSON.stringify([room.furniture, room.decorItems, room.furnitureMaterials, room.roomKind, room.width, room.depth]);
+// const furnishingSignatureOf = (room: EditorRoom) =>
+//   JSON.stringify({
+//     furniture: room.furniture.map((f) => [f.clientKey, f.width, f.height, f.depth, f.shelfCount, f.drawerCount, f.shutterType, f.materialOverrides ?? null]),
+//     decor: room.decorItems.map((d) => d.clientKey),
+//     materials: room.furnitureMaterials,
+//   });
+
+//////////////////////////////CHANGES STARTED////////////////////////////
+// Every field the 3D unit builder reads must be in this signature, otherwise that change is not redrawn until some
+// other unit changes. designVariant was missing, so a variation that keeps the same shutter type / shelf / drawer
+// counts (e.g. wardrobe hinged → sliding) did not rebuild on its own. Placement stays out on purpose: dragging
+// moves the unit's pivot directly, without a rebuild.
 const furnishingSignatureOf = (room: EditorRoom) =>
   JSON.stringify({
-    furniture: room.furniture.map((f) => [f.clientKey, f.width, f.height, f.depth, f.shelfCount, f.drawerCount, f.shutterType, f.materialOverrides ?? null]),
+    furniture: room.furniture.map((f) => [
+      f.clientKey,
+      f.furnitureType,
+      f.designVariant ?? null,
+      f.width,
+      f.height,
+      f.depth,
+      f.heightFromFloor,
+      f.headboardHeight,
+      f.shelfCount,
+      f.drawerCount,
+      f.shutterType,
+      f.hasHangingRod,
+      f.hasHydraulicLift,
+      f.hasUpholsteredHeadboard,
+      f.shutterFinishOverride ?? null,
+      f.accessories,
+      f.materialOverrides ?? null,
+    ]),
     decor: room.decorItems.map((d) => d.clientKey),
     materials: room.furnitureMaterials,
   });
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
 /** Fixtures = light fittings and electrical plates; the lighting mode changes lights only, never geometry. */
 const fixturesSignatureOf = (room: EditorRoom): string => JSON.stringify([room.lights, room.electricalPoints, room.width, room.depth, room.wallHeight, room.ceiling.ceilingType, room.ceiling.levelFromFloor]);
 
@@ -538,6 +572,10 @@ export class StudioScene {
     controls.dampingFactor = 0.09;
     controls.addEventListener("start", this.handleControlsStart);
     controls.addEventListener("end", this.handleControlsEnd);
+    // Scroll zoom: OrbitControls moves the camera inside its own wheel handler, so the next controls.update()
+    // in renderFrame finds nothing left to do and no frame was drawn until the mouse moved (zoom "stuck", then jumped).
+    // Every camera change from the controls now asks for a frame.
+    controls.addEventListener("change", this.handleControlsChange);
     return controls;
   }
 
@@ -545,6 +583,7 @@ export class StudioScene {
     if (this.camera === camera) return;
     this.controls.removeEventListener("start", this.handleControlsStart);
     this.controls.removeEventListener("end", this.handleControlsEnd);
+    this.controls.removeEventListener("change", this.handleControlsChange);
     this.controls.dispose();
     this.camera = camera;
     this.controls = this.createControls(camera);
@@ -746,7 +785,8 @@ export class StudioScene {
     // const t0 = performance.now();
     this.renderer.render(this.scene, this.camera);
     // const t1 = performance.now();
-    this.renderer.getContext().finish(); // waits for the GPU to really finish
+    // this.renderer.getContext().finish(); // waits for the GPU to really finish
+    // Removed: gl.finish() made every frame wait for the GPU (a timing aid), which made zoom and rotate stutter.
     // const t2 = performance.now();
     // const i = this.renderer.info;
     // console.log(`submit ${(t1 - t0).toFixed(1)}ms | gpu wait ${(t2 - t1).toFixed(1)}ms | calls ${i.render.calls} | tris ${i.render.triangles} | textures ${i.memory.textures} | geometries ${i.memory.geometries} | programs ${i.programs?.length}`);
@@ -1074,6 +1114,11 @@ export class StudioScene {
     this.perspectiveCamera.updateProjectionMatrix();
     this.renderRequested = true;
   }
+
+  /** The controls moved the camera (scroll zoom, rotate, pan, damping): draw it on the next frame. */
+  private readonly handleControlsChange = (): void => {
+    this.renderRequested = true;
+  };
 
   private readonly handleControlsStart = (): void => {
     window.clearTimeout(this.panoramaResumeTimer);

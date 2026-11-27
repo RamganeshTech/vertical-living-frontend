@@ -1,6 +1,14 @@
+
+
+//  md sir version
+// detectedroomlist.tsx
+
 import { useEffect, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ArrowLeftRight, Trash2 } from "lucide-react";
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+import { ArrowLeftRight, Trash2, X } from "lucide-react";
+import { FURNITURE_CATALOG, FURNITURE_GROUPS } from "../../catalog/furnitureCatalog";
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 import { formatLength, millimetresToSquareFeet } from "../../planReader/lengthParsing";
 import type { DetectedRoom, DetectedRoomSource } from "../../planReader/planReader.types";
 import { MINIMUM_IMPORTED_ROOM_SIDE } from "../../planReader/roomPayloadBuilder";
@@ -16,6 +24,9 @@ const SOURCE_LABELS: Record<DetectedRoomSource, string> = {
   estimatedFromScale: "Estimated from the drawing scale",
   drawnByUser: "Drawn by you",
   editedByUser: "Size typed by you",
+  ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  aiRead: "Read with AI — check the size",
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 };
 
 interface RoomSizeInputProps {
@@ -56,6 +67,67 @@ const RoomSizeInput = ({ room, sizeField, reader }: RoomSizeInputProps) => {
     </label>
   );
 };
+
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+/**
+ * Furniture of one room: what was found on the plan (its label in brackets), with × to remove it,
+ * and "+ Add furniture" for anything the plan does not show. Sizes are standard; they are changed in the studio.
+ */
+const RoomFurnitureList = ({ room, reader }: { room: DetectedRoom; reader: FloorPlanReader }) => {
+  const roomFurniture = reader.furnitureByRoom.get(room.reviewKey) ?? [];
+  return (
+    <div className="mt-2 pl-6" onClick={(clickEvent) => clickEvent.stopPropagation()}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {roomFurniture.map((item) => {
+          const catalogEntry = FURNITURE_CATALOG[item.furnitureType];
+          const name = catalogEntry?.displayName ?? item.furnitureType;
+          const showsLabel = item.source !== "addedByUser" && item.label && item.label.toLowerCase() !== name.toLowerCase();
+          return (
+            <span
+              key={item.furnitureKey}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                item.source === "addedByUser" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              }`}
+              title={`${name}, ${item.width} mm wide (standard size)${item.source === "aiRead" ? " · found by AI" : item.source === "planText" ? " · label on the plan" : " · added by you"}`}
+            >
+              {name}
+              {showsLabel ? <span className="font-normal opacity-70">({item.label})</span> : null}
+              <button
+                type="button"
+                onClick={() => reader.removeFurniture(item.furnitureKey)}
+                className="rounded-full p-0.5 hover:bg-black/10"
+                aria-label={`Remove ${name} from ${room.name}`}
+              >
+                <X size={11} aria-hidden="true" />
+              </button>
+            </span>
+          );
+        })}
+        <select
+          value=""
+          onChange={(changeEvent) => {
+            if (changeEvent.target.value) reader.addFurniture(room.reviewKey, changeEvent.target.value);
+          }}
+          className="rounded-full border border-dashed border-gray-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-text-muted hover:border-action-primary"
+          aria-label={`Add furniture to ${room.name}`}
+        >
+          <option value="">+ Add furniture</option>
+          {FURNITURE_GROUPS.map((group) => (
+            <optgroup key={group} label={group}>
+              {Object.values(FURNITURE_CATALOG)
+                .filter((entry) => entry.group === group)
+                .map((entry) => (
+                  <option key={entry.furnitureType} value={entry.furnitureType}>{entry.displayName}</option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      {roomFurniture.length === 0 && <p className="mt-1 text-[10px] text-text-soft">No furniture label inside this room on the plan.</p>}
+    </div>
+  );
+};
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 
 interface DetectedRoomListProps {
   reader: FloorPlanReader;
@@ -102,7 +174,9 @@ export const DetectedRoomList = ({ reader }: DetectedRoomListProps) => {
                 aria-label={`Create ${room.name}`}
               />
               <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${room.source === "drawnByUser" ? "bg-orange-500" : "bg-blue-600"}`}
+                ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${room.source === "drawnByUser" ? "bg-orange-500" : room.source === "aiRead" ? "bg-violet-600" : "bg-blue-600"}`}
+                ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
               >
                 {roomIndex + 1}
               </span>
@@ -163,6 +237,9 @@ export const DetectedRoomList = ({ reader }: DetectedRoomListProps) => {
               {isUnsure ? <span className="font-semibold text-action-warning"> · position unsure</span> : null}
               {roomOpenings.length > 0 ? ` · ${roomOpenings.length} opening${roomOpenings.length > 1 ? "s" : ""}: ${roomOpenings.map((opening) => opening.code).join(", ")}` : ""}
             </p>
+            {/* ////////////////////////////////CHANGES STARTED///////////////////////////////////////// */}
+            <RoomFurnitureList room={room} reader={reader} />
+            {/* ///////////////////////////////CHANGES ENDED//////////////////////////////////////////////// */}
           </li>
         );
       })}

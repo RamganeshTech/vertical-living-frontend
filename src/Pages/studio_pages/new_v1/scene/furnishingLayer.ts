@@ -1,6 +1,4 @@
 //  furnishingLayer.ts 
-// import { Group, InstancedMesh, LineSegments, Matrix4, Mesh, Quaternion, Vector3 } from "three";
-// import { CanvasTexture, DoubleSide, Group, InstancedMesh, LineSegments, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "three";
 import { CanvasTexture, DoubleSide, Euler, Group, InstancedMesh, LineSegments, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "three";
 
 
@@ -16,15 +14,6 @@ import type { MaterialLibrary } from "./finishMaterials";
 import { buildFurnitureUnit } from "./furnitureBuilder";
 import type { RoomFurnitureLook } from "./furnitureBuilder";
 import { METRES_PER_MILLIMETRE, pointOnWall, wallFrameFor } from "./wallGeometry";
-
-// export interface BuiltFurnishing {
-//   reference: FurnishingReference;
-//   /** Positioned on its wall or the floor; moving this moves the item. */
-//   pivot: Group;
-//   wallLabel: WallLabel | null;
-//   /** Highest point in mm: tall or high items on a cut-away wall are hidden in the 3D view. */
-//   topHeight: number;
-// }
 
 export interface BuiltFurnishing {
   reference: FurnishingReference;
@@ -42,8 +31,6 @@ export interface BuiltFurnishings {
   items: Map<string, BuiltFurnishing>;
   dispose: () => void;
 }
-
-// const WALL_GAP = 2;
 
 const WALL_GAP = 2;
 const FURNITURE_LABEL_CANVAS_WIDTH = 420;
@@ -78,17 +65,7 @@ const buildFurnishingPlanLabel = (name: string, widthMillimetres: number, depthM
   const canvas = document.createElement("canvas");
   canvas.width = FURNITURE_LABEL_CANVAS_WIDTH;
   canvas.height = FURNITURE_LABEL_CANVAS_HEIGHT;
-  // const context = canvas.getContext("2d");
-  // if (context) {
-  //   context.textAlign = "center";
-  //   context.textBaseline = "middle";
-  //   context.fillStyle = "#1F2430";
-  //   context.font = "700 46px sans-serif";
-  //   context.fillText(name, canvas.width / 2, canvas.height / 2 - 28);
-  //   context.font = "400 34px sans-serif";
-  //   context.fillStyle = "#4B5563";
-  //   context.fillText(`${millimetresToFeetInches(widthMillimetres)} x ${millimetresToFeetInches(depthMillimetres)}`, canvas.width / 2, canvas.height / 2 + 28);
-  // }
+ 
 
     const context = canvas.getContext("2d");
   if (context) {
@@ -103,18 +80,6 @@ const buildFurnishingPlanLabel = (name: string, widthMillimetres: number, depthM
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-//   const material = new MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide });
-//   const aspect = canvas.width / canvas.height;
-//   const smallestSide = Math.min(widthMillimetres, depthMillimetres) * METRES_PER_MILLIMETRE;
-//   const labelWidthInMetres = Math.max(FURNITURE_LABEL_MIN_WIDTH_METRES, Math.min(FURNITURE_LABEL_MAX_WIDTH_METRES, smallestSide * 0.85));
-//   const geometry = new PlaneGeometry(labelWidthInMetres, labelWidthInMetres / aspect);
-//   const mesh = new Mesh(geometry, material);
-//   mesh.rotation.x = -Math.PI / 2;
-//   mesh.renderOrder = 20;
-//   mesh.visible = false;
-//   return mesh;
-// };
-
 
   const material = new MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide });
   const aspect = canvas.width / canvas.height;
@@ -190,30 +155,6 @@ export const buildFurnishings = async (room: EditorRoom, library: MaterialLibrar
   const items = new Map<string, BuiltFurnishing>();
   const look = roomFurnitureLook(room);
 
-  // const addItem = (reference: FurnishingReference, shape: PlacedShape, unit: Group) => {
-  //   const pivot = new Group();
-  //   pivot.add(unit);
-  //   applyPlacement(pivot, room, shape);
-  //   tagPickable(pivot, reference.kind === "furniture" ? { roomKey: room.clientKey, part: "furniture", furnitureKey: reference.clientKey } : { roomKey: room.clientKey, part: "decor", decorKey: reference.clientKey });
-  //   group.add(pivot);
-  //   items.set(reference.clientKey, { reference, pivot, wallLabel: shape.placement.placementType === "wall" ? shape.placement.wallLabel : null, topHeight: shape.heightFromFloor + shape.height });
-  // };
-
-  // const addItem = (reference: FurnishingReference, shape: PlacedShape, unit: Group, name: string) => {
-  //   const pivot = new Group();
-  //   pivot.add(unit);
-  //   applyPlacement(pivot, room, shape);
-  //   tagPickable(pivot, reference.kind === "furniture" ? { roomKey: room.clientKey, part: "furniture", furnitureKey: reference.clientKey } : { roomKey: room.clientKey, part: "decor", decorKey: reference.clientKey });
-  //   const planLabel = buildFurnishingPlanLabel(name, shape.width, shape.depth);
-  //   // Pivot-local footprint centre: wall items start at one corner and run +width/+depth; floor items are
-  //   // already centred on the pivot (see placementTransform's innerOffset), so the offset there is zero.
-  //   const footprintCentreOffset = shape.placement.placementType === "wall" ? { x: shape.width / 2, z: shape.depth / 2 } : { x: 0, z: 0 };
-  //   planLabel.position.set(footprintCentreOffset.x * METRES_PER_MILLIMETRE, (shape.heightFromFloor + shape.height) * METRES_PER_MILLIMETRE + 0.05, footprintCentreOffset.z * METRES_PER_MILLIMETRE);
-  //   pivot.add(planLabel);
-  //   group.add(pivot);
-  //   items.set(reference.clientKey, { reference, pivot, wallLabel: shape.placement.placementType === "wall" ? shape.placement.wallLabel : null, topHeight: shape.heightFromFloor + shape.height, planLabel });
-  // };
-
 
     let labelStaggerIndex = 0;
 
@@ -242,20 +183,15 @@ export const buildFurnishings = async (room: EditorRoom, library: MaterialLibrar
     items.set(reference.clientKey, { reference, pivot, wallLabel: shape.placement.placementType === "wall" ? shape.placement.wallLabel : null, topHeight: shape.heightFromFloor + shape.height, planLabel });
   };
   
-  // for (const item of room.furniture) addItem({ kind: "furniture", clientKey: item.clientKey }, item, buildFurnitureUnit(item, look, library));
-
-  // // Use for...of instead of forEach so we can await
-  // for (const item of room.furniture) {
-  //   const unit = await buildFurnitureUnit(item, look, library);
-  //   addItem({ kind: "furniture", clientKey: item.clientKey }, item, unit);
-  // }
-
-  // for (const item of room.decorItems) addItem({ kind: "decor", clientKey: item.clientKey }, item, buildDecorItem(item, library, models, onModelReady));
-
 
   // Use for...of instead of forEach so we can await
   for (const item of room.furniture) {
-    const unit = await buildFurnitureUnit(item, look, library);
+    
+    //////////////////////////////CHANGES STARTED////////////////////////////
+    // const unit = await buildFurnitureUnit(item, look, library);
+    // The ceiling level (false ceiling, else the slab) is where a swing's chains are hooked.
+    const unit = await buildFurnitureUnit(item, look, library, room.ceiling.ceilingType === "none" ? room.wallHeight : room.ceiling.levelFromFloor);
+    ///////////////////////////////CHAGNES ENDED////////////////////////////////////
     // addItem({ kind: "furniture", clientKey: item.clientKey }, item, unit, item.name);
         addItem({ kind: "furniture", clientKey: item.clientKey }, item, unit, humanizeTypeName(item.furnitureType));
 
@@ -267,17 +203,7 @@ export const buildFurnishings = async (room: EditorRoom, library: MaterialLibrar
   return {
     group,
     items,
-    // dispose: () => {
-    //   // Materials belong to the MaterialLibrary and brand models to the ProductModelCache; only built geometry is freed.
-    //   const freeGeometry = (object: Object3D) => {
-    //     if (object.userData.isSharedModel) return;
-    //     if (object instanceof InstancedMesh) object.dispose();
-    //     else if (object instanceof Mesh || object instanceof LineSegments) object.geometry.dispose();
-    //     for (const child of object.children) freeGeometry(child);
-    //   };
-    //   freeGeometry(group);
-    // },
-
+    
     dispose: () => {
       // Materials belong to the MaterialLibrary and brand models to the ProductModelCache; only built geometry is freed.
       const freeGeometry = (object: Object3D) => {

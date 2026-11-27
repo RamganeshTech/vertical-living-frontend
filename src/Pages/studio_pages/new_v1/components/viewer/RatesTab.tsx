@@ -47,7 +47,11 @@ export const RatesTab = ({ editor }: { editor: StudioEditor }) => {
           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-text-soft" aria-hidden="true" />
           <input value={searchText} onChange={(changeEvent) => setSearchText(changeEvent.target.value)} placeholder="Search rates" className="w-full rounded-lg border border-gray-300 py-1.5 pl-7 pr-2 text-sm" aria-label="Search rates" />
         </label>
-        <button type="button" disabled={isLocked} onClick={() => setIsImportOpen(true)} className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm disabled:opacity-50">
+        <button type="button" disabled={isLocked}
+          //////////////////CHANGES STARTED //////////////////////////
+          title={(isLocked) ? "Prices are locked: unlock them in the Quote tab to change rates" : undefined}
+          /////////////////////////CHGNES ENDED/////////////////////////
+          onClick={() => setIsImportOpen(true)} className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm disabled:opacity-50">
           <FileSpreadsheet size={14} aria-hidden="true" /> Read a price list
         </button>
       </div>

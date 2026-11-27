@@ -58,6 +58,12 @@ const ClientQuoteSingle = () => {
     }, [quote])
 
 
+    // GST is calculated here (frontend only), same as QuoteType4; grandTotal from backend stays pre-GST
+    const gstPercent = quote?.gstPercent || 0;
+    const gstAmount = Math.round(((grandTotal || 0) * gstPercent) / 100);
+    const finalTotalWithGst = (grandTotal || 0) + gstAmount;
+
+
 
     const handleSendToPayment = async () => {
         try {
@@ -334,11 +340,23 @@ const ClientQuoteSingle = () => {
                         <div className="h-10 w-[1px] bg-gray-200 hidden md:block"></div>
 
                         {/* STATS: Financials */}
-                        <div className="text-right flex flex-col justify-center">
+                        {/* <div className="text-right flex flex-col justify-center">
                             <span className="text-[10px] uppercase font-bold text-gray-400 tracking-widest leading-none mb-1">Total Cost</span>
                             <div className="flex items-baseline gap-1">
                                 <span className="text-lg font-extrabold text-green-600">
                                     ₹{grandTotal?.toLocaleString("en-in")}
+                                </span>
+                            </div>
+                        </div> */}
+
+                        {/* STATS: Financials */}
+                        <div className="text-right flex flex-col justify-center">
+                            <span className="text-[10px] uppercase font-bold text-gray-400 tracking-widest leading-none mb-1">
+                                Total Cost {gstPercent > 0 ? `(incl. GST ${gstPercent}%)` : ""}
+                            </span>
+                            <div className="flex items-baseline gap-1">
+                                <span className="text-lg font-extrabold text-green-600">
+                                    ₹{finalTotalWithGst?.toLocaleString("en-in")}
                                 </span>
                             </div>
                         </div>

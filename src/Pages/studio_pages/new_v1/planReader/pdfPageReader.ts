@@ -1,3 +1,4 @@
+// pdfpagereader.ts
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";

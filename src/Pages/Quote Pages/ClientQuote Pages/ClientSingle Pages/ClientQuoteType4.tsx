@@ -412,6 +412,8 @@ Quality assurance is maintained through the consistent use of specified ${unique
             commonMaterialScopeOfWork={commonMaterialScopeOfWork}
             grandTotal={grandTotal}
             localPreviews={localPreviews}
+                        gstPercent={data?.gstPercent || 0}
+
             isBlurred={isBlurred}
 
             // Handlers

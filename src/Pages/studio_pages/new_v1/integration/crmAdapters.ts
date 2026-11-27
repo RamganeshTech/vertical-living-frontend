@@ -23,7 +23,7 @@
 export interface StudioToastOptions {
   title: string;
   description: string;
-  variant?: "destructive";
+  variant?: "destructive" | "warning";
 }
 
 /** The two Project fields the Studio module reads. */

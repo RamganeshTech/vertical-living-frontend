@@ -91,9 +91,18 @@ export const StudioSettingsPage = () => {
           <p className="text-sm text-text-muted">{canEdit ? "Used by every quote of your firm." : "Only the owner or CTO can change these."}</p>
         </div>
         {canEdit && (
-          <button type="button" onClick={save} disabled={saveSettings.isPending} className="inline-flex items-center gap-2 rounded-lg bg-action-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-action-primary-hover disabled:opacity-60">
+          // <button type="button" onClick={save} disabled={saveSettings.isPending} className="inline-flex items-center gap-2 rounded-lg bg-action-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-action-primary-hover disabled:opacity-60">
+          //   {saveSettings.isPending ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <Save size={17} aria-hidden="true" />} Save settings
+          // </button>
+
+          <button type="button" onClick={save} disabled={saveSettings.isPending}
+            //////////////////CHANGES STARTED //////////////////////////
+            title={(saveSettings.isPending) ? "Please wait: saving" : undefined}
+            /////////////////////////CHGNES ENDED/////////////////////////
+            className="inline-flex items-center gap-2 rounded-lg bg-action-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-action-primary-hover disabled:opacity-60">
             {saveSettings.isPending ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <Save size={17} aria-hidden="true" />} Save settings
           </button>
+          
         )}
       </header>
 

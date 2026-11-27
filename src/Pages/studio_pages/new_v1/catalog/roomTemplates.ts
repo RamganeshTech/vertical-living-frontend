@@ -77,11 +77,27 @@ const ROOM_ARRANGEMENTS: Partial<Record<RoomKind, TemplateSlot[]>> = {
     slot("A", "dressingUnit", 600),
     slot("A", "upperSpace", 3150),
     slot("A", "mirrorPanel", 600),
-    slot("B", "wardrobe", 900, { accessoryTypes: ["mirrorShutter", "internalDrawer", "ledProfileLight"] }),
-    slot("B", "wardrobe", 900, { accessoryTypes: ["trouserPullOut", "tieRack"] }),
+    /////////////////////////////CHANGES STARTED/////////////////////////////////////
+    // slot("B", "wardrobe", 900, { accessoryTypes: ["mirrorShutter", "internalDrawer", "ledProfileLight"] }),
+    // 3 ft (915 mm) normal wardrobe
+    slot("B", "wardrobe", 915, { accessoryTypes: ["mirrorShutter", "internalDrawer", "ledProfileLight"] }),
+    //////////////////////////////CHAGNES ENDED////////////////////////////////////////
+    /////////////////////////////CHANGES STARTED/////////////////////////////////////
+    // slot("B", "wardrobe", 900, { accessoryTypes: ["trouserPullOut", "tieRack"] }),
+    // 3 ft (915 mm) normal wardrobe
+    slot("B", "wardrobe", 915, { accessoryTypes: ["trouserPullOut", "tieRack"] }),
+    //////////////////////////////CHAGNES ENDED////////////////////////////////////////
     slot("B", "wardrobe", 600, { shutterType: "glass", accessoryTypes: ["ledProfileLight"] }),
-    slot("B", "loft", 900),
-    slot("B", "loft", 900),
+    /////////////////////////////CHANGES STARTED/////////////////////////////////////
+    // slot("B", "loft", 900),
+    // 3 ft (915 mm) normal wardrobe
+    slot("B", "loft", 915),
+    //////////////////////////////CHAGNES ENDED////////////////////////////////////////
+    /////////////////////////////CHANGES STARTED/////////////////////////////////////
+    // slot("B", "loft", 900),
+    // 3 ft (915 mm) normal wardrobe
+    slot("B", "loft", 915),
+    //////////////////////////////CHAGNES ENDED////////////////////////////////////////
     slot("B", "loft", 600),
     slot("C", "lowerSpace", 1150),
     slot("C", "tvUnit", 1500, { accessoryTypes: ["ledProfileLight", "cableManager"] }),
@@ -93,11 +109,27 @@ const ROOM_ARRANGEMENTS: Partial<Record<RoomKind, TemplateSlot[]>> = {
     slot("A", "studyTable", 1200),
     slot("A", "upperSpace", 2100),
     slot("A", "openWallShelf", 1200, { accessoryTypes: ["ledProfileLight"] }),
-    slot("B", "wardrobe", 900),
-    slot("B", "wardrobe", 900),
+    /////////////////////////////CHANGES STARTED/////////////////////////////////////
+    // slot("B", "wardrobe", 900),
+    // 3 ft (915 mm) normal wardrobe
+    slot("B", "wardrobe", 915),
+    //////////////////////////////CHAGNES ENDED////////////////////////////////////////
+    /////////////////////////////CHANGES STARTED/////////////////////////////////////
+    // slot("B", "wardrobe", 900),
+    // 3 ft (915 mm) normal wardrobe
+    slot("B", "wardrobe", 915),
+    //////////////////////////////CHAGNES ENDED////////////////////////////////////////
     slot("B", "bookshelf", 600),
-    slot("B", "loft", 900),
-    slot("B", "loft", 900),
+    /////////////////////////////CHANGES STARTED/////////////////////////////////////
+    // slot("B", "loft", 900),
+    // 3 ft (915 mm) normal wardrobe
+    slot("B", "loft", 915),
+    //////////////////////////////CHAGNES ENDED////////////////////////////////////////
+    /////////////////////////////CHANGES STARTED/////////////////////////////////////
+    // slot("B", "loft", 900),
+    // 3 ft (915 mm) normal wardrobe
+    slot("B", "loft", 915),
+    //////////////////////////////CHAGNES ENDED////////////////////////////////////////
   ],
   living: [
     slot("A", "bookshelf", 600),
@@ -126,6 +158,12 @@ const ROOM_ARRANGEMENTS: Partial<Record<RoomKind, TemplateSlot[]>> = {
     slot("A", "upperSpace", 600),
   ],
   pooja: [slot("A", "lowerSpace", 150), slot("A", "poojaUnit", 1200, { accessoryTypes: ["ledProfileLight"] })],
+
+  //////////////////CHANGES STARTED //////////////////////////
+  // Bathroom / toilet: vanity under the basin and a mirror cabinet above it (default furniture from the floor plan).
+  bathroom: [slot("A", "lowerSpace", 300), slot("A", "vanityUnit", 600), slot("A", "upperSpace", 300), slot("A", "mirrorCabinet", 600)],
+  /////////////////////////CHGNES ENDED/////////////////////////
+
   utility: [slot("A", "baseUnit", 600), slot("A", "tallStorageUnit", 600), slot("A", "upperSpace", 600), slot("A", "wallUnit", 600)],
   study: [
     slot("A", "studyTable", 1500),

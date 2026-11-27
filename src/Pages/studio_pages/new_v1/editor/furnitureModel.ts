@@ -1,4 +1,8 @@
 import { ACCESSORY_LABELS, FURNITURE_CATALOG } from "../catalog/furnitureCatalog";
+//////////////////////////////CHANGES STARTED////////////////////////////
+import { variantsFor } from "../catalog/furnitureVariants";
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
 import { DECOR_CATALOG, BRAND_PRODUCT_DECOR_TYPE } from "../catalog/decorCatalog";
 import type { BrandProduct } from "../integration/brandLibrary";
 import type { FurnitureMaterials, MaterialSelection, ObjectPlacement, PricedFields, ShutterType, WallLabel } from "../types/studio.types";
@@ -76,7 +80,12 @@ const nextCode = (room: EditorRoom): string => {
 export const createFurnitureItem = (room: EditorRoom, furnitureType: string, placement: ObjectPlacement): EditorFurniture | null => {
   const catalogEntry = FURNITURE_CATALOG[furnitureType];
   if (!catalogEntry) return null;
-  const defaultWidth = catalogEntry.isBed ? catalogEntry.minimumWidth : Math.min(catalogEntry.maximumWidth, Math.max(catalogEntry.minimumWidth, 600));
+  // const defaultWidth = catalogEntry.isBed ? catalogEntry.minimumWidth : Math.min(catalogEntry.maximumWidth, Math.max(catalogEntry.minimumWidth, 600));
+
+  /////////////////////////////CHANGES STARTED/////////////////////////////////////
+  // const defaultWidth = catalogEntry.isBed ? catalogEntry.minimumWidth : Math.min(catalogEntry.maximumWidth, Math.max(catalogEntry.minimumWidth, 600));
+  const defaultWidth = catalogEntry.isBed ? catalogEntry.minimumWidth : Math.min(catalogEntry.maximumWidth, Math.max(catalogEntry.minimumWidth, catalogEntry.defaultWidth ?? 600));
+//////////////////////////////CHAGNES ENDED////////////////////////////////////////
   return {
     clientKey: createClientKey(),
     code: nextCode(room),
@@ -333,7 +342,13 @@ export const resizeDecor = (room: EditorRoom, clientKey: string, width: number):
   return applied({ ...room, decorItems: room.decorItems.map((candidate) => (candidate.clientKey === clientKey ? resized : candidate)) }, clientKey);
 };
 
-export type FurnitureOptionChanges = Partial<Pick<EditorFurniture, "shutterType" | "shelfCount" | "drawerCount" | "hasHangingRod" | "hasHydraulicLift" | "hasUpholsteredHeadboard" | "shutterFinishOverride">>;
+
+// export type FurnitureOptionChanges = Partial<Pick<EditorFurniture, "shutterType" | "shelfCount" | "drawerCount" | "hasHangingRod" | "hasHydraulicLift" | "hasUpholsteredHeadboard" | "shutterFinishOverride">>;
+//////////////////////////////CHANGES STARTED////////////////////////////
+// designVariant: the unit's design variation (catalog/furnitureVariants.ts).
+export type FurnitureOptionChanges = Partial<Pick<EditorFurniture, "shutterType" | "shelfCount" | "drawerCount" | "hasHangingRod" | "hasHydraulicLift" | "hasUpholsteredHeadboard" | "shutterFinishOverride" | "designVariant">>;
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
 
 export const updateFurnitureOptions = (room: EditorRoom, clientKey: string, changes: FurnitureOptionChanges): EditorRoom => ({
   ...room,
@@ -345,6 +360,29 @@ export const updateFurnitureOptions = (room: EditorRoom, clientKey: string, chan
     return { ...item, ...changes, shelfCount, drawerCount, shutterType };
   }),
 });
+
+
+//////////////////////////////CHANGES STARTED////////////////////////////
+/**
+ * Picks a design variation for a unit: saves its key and sets the options that go with it (shutter type, shelves,
+ * drawers, hanging rod), only those the unit type offers. Size, finish and accessories are kept.
+ */
+export const setFurnitureVariant = (room: EditorRoom, clientKey: string, variantKey: string): EditorRoom => {
+  const item = room.furniture.find((candidate) => candidate.clientKey === clientKey);
+  if (!item) return room;
+  const picked = variantsFor(item.furnitureType).find((candidate) => candidate.variantKey === variantKey);
+  if (!picked) return room;
+  const catalogEntry = FURNITURE_CATALOG[item.furnitureType];
+  const options = picked.options ?? {};
+  const changes: FurnitureOptionChanges = { designVariant: picked.variantKey };
+  if (options.shutterType && catalogEntry?.shutterOptions.includes(options.shutterType)) changes.shutterType = options.shutterType;
+  if (options.shelfCount != null) changes.shelfCount = options.shelfCount;
+  if (options.drawerCount != null) changes.drawerCount = options.drawerCount;
+  if (options.hasHangingRod != null) changes.hasHangingRod = options.hasHangingRod;
+  return updateFurnitureOptions(room, clientKey, changes);
+};
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
 
 export const toggleAccessory = (room: EditorRoom, clientKey: string, accessoryType: string): EditorRoom => ({
   ...room,

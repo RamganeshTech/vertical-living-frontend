@@ -107,7 +107,15 @@ export const QuotationDetailsEditor = ({ organizationId, studio, company, crmCli
         </div>
       )}
       <div className="mt-3 flex justify-end">
-        <button type="button" disabled={!isScheduleValid || updateStudio.isPending} onClick={save} className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50">
+        {/* <button type="button" disabled={!isScheduleValid || updateStudio.isPending} onClick={save} className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50">
+          {updateStudio.isPending ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />} Save for this client
+        </button> */}
+
+        <button type="button" disabled={!isScheduleValid || updateStudio.isPending}
+          //////////////////CHANGES STARTED //////////////////////////
+          title={(!isScheduleValid || updateStudio.isPending) ? !isScheduleValid ? "The payment stages must add up to 100%" : "Please wait: saving" : undefined}
+          /////////////////////////CHGNES ENDED/////////////////////////
+          onClick={save} className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50">
           {updateStudio.isPending ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />} Save for this client
         </button>
       </div>

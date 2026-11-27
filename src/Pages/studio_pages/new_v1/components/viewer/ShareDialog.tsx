@@ -51,6 +51,9 @@ export const ShareDialog = ({ organizationId, studio, onClose }: { organizationI
             <button
               type="button"
               disabled={createLink.isPending}
+              //////////////////CHANGES STARTED //////////////////////////
+              title={(createLink.isPending) ? "Please wait: the link is being created" : undefined}
+              /////////////////////////CHGNES ENDED/////////////////////////
               onClick={() => createLink.mutate({ expiresInDays, showsPrices }, { onError: (createError) => notifyStudioError(createError, "Could not create the link") })}
               className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-fuchsia-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-fuchsia-700"
             >
@@ -76,7 +79,11 @@ export const ShareDialog = ({ organizationId, studio, onClose }: { organizationI
                         <a href={`https://wa.me/?text=${whatsAppText}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-[#25D366] px-2 py-1 text-xs font-semibold text-white">
                           <MessageCircle size={13} aria-hidden="true" /> WhatsApp
                         </a>
-                        <button type="button" disabled={revokeLink.isPending} onClick={() => revokeLink.mutate(shareLink._id, { onError: (revokeError) => notifyStudioError(revokeError, "Could not turn the link off") })} className="ml-auto rounded-md px-2 py-1 text-xs font-semibold text-action-danger hover:bg-red-50">
+                        <button type="button" disabled={revokeLink.isPending}
+                          //////////////////CHANGES STARTED //////////////////////////
+                          title={(revokeLink.isPending) ? "Please wait: the link is being removed" : undefined}
+                          /////////////////////////CHGNES ENDED/////////////////////////
+                          onClick={() => revokeLink.mutate(shareLink._id, { onError: (revokeError) => notifyStudioError(revokeError, "Could not turn the link off") })} className="ml-auto rounded-md px-2 py-1 text-xs font-semibold text-action-danger hover:bg-red-50">
                           Turn off
                         </button>
                       </div>

@@ -1,12 +1,23 @@
 // furnitureBuilder.ts
-import type { Group, Material } from "three";
+//////////////////////////////CHANGES STARTED////////////////////////////
+// import type { Group, Material } from "three";
+import type { Group, Material, Texture } from "three";
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
 import { FURNITURE_CATALOG } from "../catalog/furnitureCatalog";
 import { isShutterFinishKind } from "../catalog/furnitureFinishCatalog";
 import type { HandleStyle } from "../catalog/furnitureFinishCatalog";
 import type { EditorFurniture } from "../editor/editorModel";
 import type { MaterialLibrary, ShutterLook } from "./finishMaterials";
 import { PartBuilder } from "./partBuilder";
-import { loadMaterialTexture, texturePanel } from "./materialTextures";
+//////////////////////////////CHANGES STARTED////////////////////////////
+// import { loadMaterialTexture, texturePanel } from "./materialTextures";
+import { getLoadedMaterialTexture, loadMaterialTexture, texturePanel } from "./materialTextures";
+///////////////////////////////CHAGNES ENDED//////////////////////////////////// 
+
+//////////////////////////////CHANGES STARTED////////////////////////////
+import { planStorageFronts, variantLayoutOf } from "../catalog/furnitureVariants";
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
 
 /** The room-wide furniture look, with the defaults already filled in. */
 export interface RoomFurnitureLook {
@@ -82,21 +93,27 @@ const addHandle = (context: UnitContext, frontLeft: number, frontRight: number, 
   }
 };
 
-/** Shutters across the front: one up to 600 mm, two up to 1200 mm, then one per 600 mm. */
-const shutterSpans = (width: number): [number, number][] => {
-  const count = width <= 600 ? 1 : width <= 1200 ? 2 : Math.ceil(width / 600);
-  const shutterWidth = (width - GAP * (count + 1)) / count;
-  return Array.from({ length: count }, (_unused, index) => [GAP + index * (shutterWidth + GAP), GAP + index * (shutterWidth + GAP) + shutterWidth]);
-};
 
-const handlePlacementFor = (context: UnitContext, shutterIndex: number, shutterCount: number): "nearTop" | "nearBottom" | "leftEdge" | "rightEdge" => {
-  const catalogEntry = FURNITURE_CATALOG[context.item.furnitureType];
-  if (catalogEntry?.wallRow === "upper") return "nearBottom";
-  if (context.top - context.bottom < 1000) return "nearTop";
-  // Tall doors: pairs open from the middle.
-  if (shutterCount === 1) return "rightEdge";
-  return shutterIndex % 2 === 0 ? "rightEdge" : "leftEdge";
-};
+//////////////////////////////CHANGES STARTED////////////////////////////
+// Moved to planStorageFronts (catalog/furnitureVariants.ts), which also lays out the design variations.
+// /** Shutters across the front: one up to 600 mm, two up to 1200 mm, then one per 600 mm. */
+// const shutterSpans = (width: number): [number, number][] => {
+//   const count = width <= 600 ? 1 : width <= 1200 ? 2 : Math.ceil(width / 600);
+//   const shutterWidth = (width - GAP * (count + 1)) / count;
+//   return Array.from({ length: count }, (_unused, index) => [GAP + index * (shutterWidth + GAP), GAP + index * (shutterWidth + GAP) + shutterWidth]);
+// };
+//
+// const handlePlacementFor = (context: UnitContext, shutterIndex: number, shutterCount: number): "nearTop" | "nearBottom" | "leftEdge" | "rightEdge" => {
+//   const catalogEntry = FURNITURE_CATALOG[context.item.furnitureType];
+//   if (catalogEntry?.wallRow === "upper") return "nearBottom";
+//   if (context.top - context.bottom < 1000) return "nearTop";
+//   // Tall doors: pairs open from the middle.
+//   if (shutterCount === 1) return "rightEdge";
+//   return shutterIndex % 2 === 0 ? "rightEdge" : "leftEdge";
+// };
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
 
 const addBooks = (context: UnitContext, shelfBottom: number, shelfTop: number, left: number, right: number, seed: string) => {
   const random = randomFrom(seed);
@@ -116,59 +133,65 @@ const addBooks = (context: UnitContext, shelfBottom: number, shelfTop: number, l
 };
 
 
-
-/** A unique material per shutter panel with texture scaled to real panel size. */
+//////////////////////////////CHANGES STARTED////////////////////////////
+// The old version waited for the laminate picture to download before the panel was made, so after a change
+// the old furniture stayed on screen until every picture had loaded. Now the panel is made at once in the new
+// laminate's colour, and its picture is laid on as soon as it arrives (at once when it is already loaded).
 // const createPanelMaterial = async (shutterLook: ShutterLook, library: MaterialLibrary, panelWidthMm: number, panelHeightMm: number, panelId: string): Promise<Material> => {
-//   // Get the base material (colour, roughness, etc.) from the library
+//   console.log("🔧 createPanelMaterial called:", { panelId, textureImageUrl: shutterLook.textureImageUrl, panelWidthMm, panelHeightMm });
+//
 //   const base = library.shutter(shutterLook).material.clone();
-
-//   // If there's a texture image URL, load and scale it to this panel
+//
 //   if (shutterLook.textureImageUrl) {
+//     console.log("📥 Loading texture from:", shutterLook.textureImageUrl);
 //     const tileTexture = await loadMaterialTexture(shutterLook.textureImageUrl);
+//     console.log("✅ Texture loaded:", tileTexture ? "YES" : "NO (null)");
+//
 //     if (tileTexture) {
 //       const scaledTexture = texturePanel(tileTexture, {
 //         widthMm: panelWidthMm,
 //         heightMm: panelHeightMm,
 //         key: panelId,
-//         sampleSizeMm: 600, // one tile covers 600mm of real board
+//         sampleSizeMm: 600,
 //       });
+//       console.log("✨ Scaled texture applied to panel:", panelId);
 //       base.map = scaledTexture;
-//       base.color.set("#FFFFFF"); // let the texture show
+//       base.needsUpdate = true;
+//       base.color.set("#FFFFFF");
 //     }
+//   } else {
+//     console.log("⚠️ No textureImageUrl provided");
 //   }
-
+// // console.log('🎨 final material check:', panelId, { hasMap: !!base.map, mapImage: base.map?.image?.src });
 //   return base;
 // };
 
-
 const createPanelMaterial = async (shutterLook: ShutterLook, library: MaterialLibrary, panelWidthMm: number, panelHeightMm: number, panelId: string): Promise<Material> => {
-  console.log("🔧 createPanelMaterial called:", { panelId, textureImageUrl: shutterLook.textureImageUrl, panelWidthMm, panelHeightMm });
-
   const base = library.shutter(shutterLook).material.clone();
+  const imageUrl = shutterLook.textureImageUrl;
+  if (!imageUrl) return base;
 
-  if (shutterLook.textureImageUrl) {
-    console.log("📥 Loading texture from:", shutterLook.textureImageUrl);
-    const tileTexture = await loadMaterialTexture(shutterLook.textureImageUrl);
-    console.log("✅ Texture loaded:", tileTexture ? "YES" : "NO (null)");
+  const applyTile = (tileTexture: Texture | null) => {
+    if (!tileTexture) return;
+    base.map = texturePanel(tileTexture, { widthMm: panelWidthMm, heightMm: panelHeightMm, key: panelId, sampleSizeMm: 600 });
+    base.color.set("#FFFFFF");
+    base.needsUpdate = true;
+  };
 
-    if (tileTexture) {
-      const scaledTexture = texturePanel(tileTexture, {
-        widthMm: panelWidthMm,
-        heightMm: panelHeightMm,
-        key: panelId,
-        sampleSizeMm: 600,
-      });
-      console.log("✨ Scaled texture applied to panel:", panelId);
-      base.map = scaledTexture;
-      base.needsUpdate = true;
-      base.color.set("#FFFFFF");
-    }
-  } else {
-    console.log("⚠️ No textureImageUrl provided");
+  const readyTile = getLoadedMaterialTexture(imageUrl);
+  if (readyTile !== undefined) {
+    applyTile(readyTile);
+    return base;
   }
-// console.log('🎨 final material check:', panelId, { hasMap: !!base.map, mapImage: base.map?.image?.src });
+  // Not loaded yet: show the panel now, lay the picture on when it arrives and draw again.
+  void loadMaterialTexture(imageUrl).then((tileTexture) => {
+    applyTile(tileTexture);
+    library.requestRedraw();
+  });
   return base;
 };
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
 
 /** Cabinet: carcass, shelves, plinth, worktop, shutters (solid, glass, mirror or open) and handles. */
 const buildStorage = async (context: UnitContext) => {
@@ -202,37 +225,102 @@ const buildStorage = async (context: UnitContext) => {
     if (catalogEntry?.wallRow === "upper") parts.box(glow, BOARD, width - BOARD, bottom - 4, bottom, depth - 70, depth - 50);
     else parts.box(glow, BOARD, width - BOARD, top - BOARD - 6, top - BOARD, depth - 60, depth - 45);
   }
-  if (isOpen) return;
+  // if (isOpen) return;
 
-  const spans = shutterSpans(width);
-  // spans.forEach(([left, right], index) => {
-  for (const [index, [left, right]] of spans.entries()) {
+  // const spans = shutterSpans(width);
+  // // spans.forEach(([left, right], index) => {
+  // for (const [index, [left, right]] of spans.entries()) {
 
-    const isMirror = index === 0 && hasAccessory(item, "mirrorShutter") && item.shutterType === "standard";
-    if (item.shutterType === "glass") {
-      const frame = 45;
-      parts.box(shutterMaterial, left, left + frame, bottom + GAP, top - GAP, depth, depth + SHUTTER);
-      parts.box(shutterMaterial, right - frame, right, bottom + GAP, top - GAP, depth, depth + SHUTTER);
-      parts.box(shutterMaterial, left + frame, right - frame, top - GAP - frame, top - GAP, depth, depth + SHUTTER);
-      parts.box(shutterMaterial, left + frame, right - frame, bottom + GAP, bottom + GAP + frame, depth, depth + SHUTTER);
-      parts.frontFace(library.glass(), left + frame, right - frame, bottom + GAP + frame, top - GAP - frame, depth + SHUTTER / 2);
-    } else {
-      // parts.box(shutterMaterial, left, right, bottom + GAP, top - GAP, depth, depth + SHUTTER);
-      // Solid shutter: use panel material wit`h texture
-      const panelWidth = right - left;
-      const panelHeight = (top - GAP) - (bottom + GAP);
-      const panelMaterial = await createPanelMaterial(
-        shutterLook,
-        library,
-        panelWidth,
-        panelHeight,
-        `${item.clientKey}:shutter:${index}`
-      );
-      parts.box(panelMaterial, left, right, bottom + GAP, top - GAP, depth, depth + SHUTTER);
-      if (isMirror) parts.frontFace(library.mirror(), left + 40, right - 40, bottom + 120, top - 120, depth + SHUTTER + 0.6);
+  //   const isMirror = index === 0 && hasAccessory(item, "mirrorShutter") && item.shutterType === "standard";
+  //   if (item.shutterType === "glass") {
+  //     const frame = 45;
+  //     parts.box(shutterMaterial, left, left + frame, bottom + GAP, top - GAP, depth, depth + SHUTTER);
+  //     parts.box(shutterMaterial, right - frame, right, bottom + GAP, top - GAP, depth, depth + SHUTTER);
+  //     parts.box(shutterMaterial, left + frame, right - frame, top - GAP - frame, top - GAP, depth, depth + SHUTTER);
+  //     parts.box(shutterMaterial, left + frame, right - frame, bottom + GAP, bottom + GAP + frame, depth, depth + SHUTTER);
+  //     parts.frontFace(library.glass(), left + frame, right - frame, bottom + GAP + frame, top - GAP - frame, depth + SHUTTER / 2);
+  //   } else {
+  //     // parts.box(shutterMaterial, left, right, bottom + GAP, top - GAP, depth, depth + SHUTTER);
+  //     // Solid shutter: use panel material wit`h texture
+  //     const panelWidth = right - left;
+  //     const panelHeight = (top - GAP) - (bottom + GAP);
+  //     const panelMaterial = await createPanelMaterial(
+  //       shutterLook,
+  //       library,
+  //       panelWidth,
+  //       panelHeight,
+  //       `${item.clientKey}:shutter:${index}`
+  //     );
+  //     parts.box(panelMaterial, left, right, bottom + GAP, top - GAP, depth, depth + SHUTTER);
+  //     if (isMirror) parts.frontFace(library.mirror(), left + 40, right - 40, bottom + 120, top - 120, depth + SHUTTER + 0.6);
+  //   }
+  //   addHandle(context, left, right, bottom + GAP, top - GAP, handlePlacementFor(context, index, spans.length));
+  // };
+
+
+  
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  // The fronts now follow the unit's design variation (sliding, drawers, louvred, open side column, …).
+  // With the standard variation the plan gives the same hinged doors as before.
+  const plan = planStorageFronts({ width, bottom, top, shutterType: item.shutterType, isOpen, layout: variantLayoutOf(item), wallRow: catalogEntry?.wallRow, gap: GAP });
+  for (const dividerX of plan.dividers) parts.box(insideMaterial, dividerX - BOARD / 2, dividerX + BOARD / 2, bottom + BOARD, top - BOARD, BACK_PANEL, depth);
+  for (const boardY of plan.boards) parts.box(insideMaterial, Math.max(BOARD, plan.closedLeft), Math.min(width - BOARD, plan.closedRight), boardY - BOARD / 2, boardY + BOARD / 2, BACK_PANEL, depth);
+  // Books on alternate shelves of an open side column (wardrobe display shelves).
+  if (!showsBooks && plan.dividers.length > 0) {
+    for (const zone of plan.openZones.filter((candidate) => candidate.x0 !== plan.closedLeft || candidate.x1 !== plan.closedRight)) {
+      const levels = [bottom + BOARD, ...Array.from({ length: shelfCount }, (_unused, shelf) => bottom + ((top - bottom) * (shelf + 1)) / (shelfCount + 1) + BOARD / 2), top - BOARD];
+      for (let level = 1; level < levels.length - 1; level += 2) addBooks(context, levels[level], levels[level + 1], zone.x0 + BOARD, zone.x1 - BOARD, `${item.clientKey}:side:${level}`);
     }
-    addHandle(context, left, right, bottom + GAP, top - GAP, handlePlacementFor(context, index, spans.length));
-  };
+  }
+  const metal = library.metal(look.handleColour);
+  for (const front of plan.fronts) {
+    const panelId = `${item.clientKey}:${front.kind}:${front.index}:${Math.round(front.y0)}`;
+    const frontBack = depth + front.layer * (SHUTTER + 4);
+    const frontFace = frontBack + SHUTTER;
+    if (front.kind === "glass") {
+      const frame = 45;
+      parts.box(shutterMaterial, front.x0, front.x0 + frame, front.y0, front.y1, frontBack, frontFace);
+      parts.box(shutterMaterial, front.x1 - frame, front.x1, front.y0, front.y1, frontBack, frontFace);
+      parts.box(shutterMaterial, front.x0 + frame, front.x1 - frame, front.y1 - frame, front.y1, frontBack, frontFace);
+      parts.box(shutterMaterial, front.x0 + frame, front.x1 - frame, front.y0, front.y0 + frame, frontBack, frontFace);
+      parts.frontFace(library.glass(), front.x0 + frame, front.x1 - frame, front.y0 + frame, front.y1 - frame, frontBack + SHUTTER / 2);
+    } else if (front.kind === "louvred") {
+      // A frame with slats; the dark backing shows between the slats.
+      const frame = 55;
+      const panelMaterial = await createPanelMaterial(shutterLook, library, front.x1 - front.x0, front.y1 - front.y0, panelId);
+      parts.box(panelMaterial, front.x0, front.x0 + frame, front.y0, front.y1, frontBack, frontFace);
+      parts.box(panelMaterial, front.x1 - frame, front.x1, front.y0, front.y1, frontBack, frontFace);
+      parts.box(panelMaterial, front.x0 + frame, front.x1 - frame, front.y1 - frame, front.y1, frontBack, frontFace);
+      parts.box(panelMaterial, front.x0 + frame, front.x1 - frame, front.y0, front.y0 + frame, frontBack, frontFace);
+      parts.box(library.furnitureBlock("#2B2C30"), front.x0 + frame, front.x1 - frame, front.y0 + frame, front.y1 - frame, frontBack, frontBack + 3);
+      for (let slatY = front.y0 + frame + 12; slatY + 24 <= front.y1 - frame; slatY += 42) {
+        parts.box(panelMaterial, front.x0 + frame, front.x1 - frame, slatY, slatY + 24, frontBack + 4, frontFace - 4);
+      }
+    } else {
+      const panelMaterial = await createPanelMaterial(shutterLook, library, front.x1 - front.x0, front.y1 - front.y0, panelId);
+      parts.box(panelMaterial, front.x0, front.x1, front.y0, front.y1, frontBack, frontFace);
+      const isMirror = front.kind === "solid" && front.index === 0 && hasAccessory(item, "mirrorShutter") && item.shutterType === "standard";
+      if (isMirror) parts.frontFace(library.mirror(), front.x0 + 40, front.x1 - 40, front.y0 + 120, front.y1 - 120, frontFace + 0.6);
+      // Tilt-out flaps: a shadow line under each flap shows the tilt.
+      if (front.kind === "tiltFlap") parts.box(library.furnitureBlock("#2B2C30"), front.x0, front.x1, front.y0 - GAP, front.y0, frontBack - 6, frontBack);
+    }
+    if (front.handle === "slideLeft" || front.handle === "slideRight") {
+      // Sliding doors: a profile handle at the door's inner edge.
+      const profileX = front.handle === "slideRight" ? front.x1 - 30 : front.x0 + 18;
+      parts.box(metal, profileX, profileX + 12, front.y0 + 150, front.y1 - 150, frontFace, frontFace + 14);
+    } else {
+      addHandle({ ...context, depth: frontBack }, front.x0, front.x1, front.y0, front.y1, front.handle);
+    }
+  }
+  if (plan.isSliding) {
+    // Top and bottom tracks.
+    const trackDepth = depth + 2 * SHUTTER + 8;
+    parts.box(metal, 0, width, top - 22, top, depth, trackDepth);
+    parts.box(metal, 0, width, bottom, bottom + 12, depth, trackDepth);
+  }
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
 };
 
 /** Drawer stack (kitchen drawer unit, bedside, dresser, bench base): equal fronts with handles. */
@@ -247,7 +335,18 @@ const buildDrawers = async (context: UnitContext) => {
   if (catalogEntry?.hasPlinth && bottom >= 60) parts.box(library.furnitureBlock("#2B2C30"), 30, width - 30, 0, bottom, 40, depth - 50);
   if (catalogEntry?.hasCountertop) parts.box(library.countertop(look.countertopType, look.countertopColour).material, 0, width, top, top + WORKTOP, 0, depth + 30);
   const drawerCount = Math.max(1, item.drawerCount);
-  const frontHeight = (top - bottom - GAP * (drawerCount + 1)) / drawerCount;
+  // const frontHeight = (top - bottom - GAP * (drawerCount + 1)) / drawerCount;
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  // "Drawer + open niche" variation: an open niche at the top, the drawers below it.
+  const nicheHeight = variantLayoutOf(item).openNiche ? Math.max(120, Math.min(280, (top - bottom) * 0.35)) : 0;
+  const drawersTop = top - nicheHeight;
+  if (nicheHeight > 0) {
+    parts.box(carcassMaterial, BOARD, width - BOARD, drawersTop - BOARD, drawersTop, 0, depth);
+    parts.box(carcassMaterial, BOARD, width - BOARD, drawersTop, top - BOARD, 0, BACK_PANEL);
+  }
+  const frontHeight = (drawersTop - (nicheHeight > 0 ? BOARD : 0) - bottom - GAP * (drawerCount + 1)) / drawerCount;
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
   for (let drawer = 0; drawer < drawerCount; drawer += 1) {
     const frontBottom = bottom + GAP + drawer * (frontHeight + GAP);
     // parts.box(shutterMaterial, GAP, width - GAP, frontBottom, frontBottom + frontHeight, depth, depth + SHUTTER);
@@ -321,20 +420,76 @@ const buildTable = async (context: UnitContext) => {
   const height = item.height;
   const topMaterial = await createPanelMaterial(shutterLook, library, width, topThickness, `${item.clientKey}:table:top`);
   parts.box(topMaterial, 0, width, height - topThickness, height, 0, depth);
-  const baseMaterial = await createPanelMaterial(shutterLook, library, 25, height - topThickness - 350, `${item.clientKey}:table:base:left`);
-  parts.box(baseMaterial, 0, 25, 0, height - topThickness, 30, depth - 30);
-  const midMaterial = await createPanelMaterial(shutterLook, library, width - 85, height - topThickness - 350, `${item.clientKey}:table:base:mid`);
-  parts.box(midMaterial, 25, width - 60, 350, height - topThickness, 40, 58);
+  // const baseMaterial = await createPanelMaterial(shutterLook, library, 25, height - topThickness - 350, `${item.clientKey}:table:base:left`);
+  // parts.box(baseMaterial, 0, 25, 0, height - topThickness, 30, depth - 30);
+  // const midMaterial = await createPanelMaterial(shutterLook, library, width - 85, height - topThickness - 350, `${item.clientKey}:table:base:mid`);
+  // parts.box(midMaterial, 25, width - 60, 350, height - topThickness, 40, 58);
 
-  for (const legZ of [60, depth - 60]) parts.box(library.metal("#2B2C30"), width - 60, width - 30, 0, height - topThickness, legZ - 15, legZ + 15);
+  // for (const legZ of [60, depth - 60]) parts.box(library.metal("#2B2C30"), width - 60, width - 30, 0, height - topThickness, legZ - 15, legZ + 15);
+  // // if (item.drawerCount > 0) {
+  // //   parts.box(shutterMaterial, width - 520, width - 70, height - topThickness - 150, height - topThickness - GAP, 60, depth - 20);
+
   // if (item.drawerCount > 0) {
-  //   parts.box(shutterMaterial, width - 520, width - 70, height - topThickness - 150, height - topThickness - GAP, 60, depth - 20);
+  //   const drawerMaterial = await createPanelMaterial(shutterLook, library, width - 520, 150, `${item.clientKey}:table:drawer`);
+  //   parts.box(drawerMaterial, width - 520, width - 70, height - topThickness - 150, height - topThickness - GAP, 60, depth - 20);
+  //   addHandle({ ...context, depth: depth - 20 - SHUTTER }, width - 520, width - 70, height - topThickness - 150, height - topThickness, "middle");
+  // }
 
-  if (item.drawerCount > 0) {
-    const drawerMaterial = await createPanelMaterial(shutterLook, library, width - 520, 150, `${item.clientKey}:table:drawer`);
-    parts.box(drawerMaterial, width - 520, width - 70, height - topThickness - 150, height - topThickness - GAP, 60, depth - 20);
-    addHandle({ ...context, depth: depth - 20 - SHUTTER }, width - 520, width - 70, height - topThickness - 150, height - topThickness, "middle");
+  
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  // Study table design variations: classic (as before), drawer pedestal, overhead shelf, wall-hung.
+  const tableStyle = variantLayoutOf(item).table ?? "classic";
+  const underTop = height - topThickness;
+  if (tableStyle === "floating") {
+    // Fixed to the wall: two metal brackets under the top, no legs.
+    for (const bracketX of [80, width - 80]) parts.box(library.metal("#2B2C30"), bracketX - 15, bracketX + 15, underTop - 40, underTop, 0, depth * 0.6);
+  } else {
+    const baseMaterial = await createPanelMaterial(shutterLook, library, 25, underTop - 350, `${item.clientKey}:table:base:left`);
+    parts.box(baseMaterial, 0, 25, 0, underTop, 30, depth - 30);
   }
+  if (tableStyle === "pedestal") {
+    // A drawer pedestal on the right instead of the metal legs.
+    const pedestalWidth = Math.min(450, Math.max(350, width * 0.33));
+    const pedestalLeft = width - pedestalWidth;
+    const pedestalFront = depth - 40;
+    parts.box(context.carcassMaterial, pedestalLeft, width, 0, underTop, 30, pedestalFront);
+    const midMaterial = await createPanelMaterial(shutterLook, library, pedestalLeft - 25, underTop - 350, `${item.clientKey}:table:base:mid`);
+    parts.box(midMaterial, 25, pedestalLeft, 350, underTop, 40, 58);
+    const drawerCount = Math.max(1, item.drawerCount);
+    const frontHeight = (underTop - 60 - GAP * (drawerCount + 1)) / drawerCount;
+    for (let drawer = 0; drawer < drawerCount; drawer += 1) {
+      const frontBottom = 60 + GAP + drawer * (frontHeight + GAP);
+      const drawerMaterial = await createPanelMaterial(shutterLook, library, pedestalWidth - 2 * GAP, frontHeight, `${item.clientKey}:table:pedestal:${drawer}`);
+      parts.box(drawerMaterial, pedestalLeft + GAP, width - GAP, frontBottom, frontBottom + frontHeight, pedestalFront, pedestalFront + SHUTTER);
+      addHandle({ ...context, depth: pedestalFront }, pedestalLeft + GAP, width - GAP, frontBottom, frontBottom + frontHeight, "middle");
+    }
+  } else {
+    if (tableStyle !== "floating") {
+      const midMaterial = await createPanelMaterial(shutterLook, library, width - 85, underTop - 350, `${item.clientKey}:table:base:mid`);
+      parts.box(midMaterial, 25, width - 60, 350, underTop, 40, 58);
+      for (const legZ of [60, depth - 60]) parts.box(library.metal("#2B2C30"), width - 60, width - 30, 0, underTop, legZ - 15, legZ + 15);
+    }
+    if (item.drawerCount > 0) {
+      const drawerMaterial = await createPanelMaterial(shutterLook, library, width - 520, 150, `${item.clientKey}:table:drawer`);
+      parts.box(drawerMaterial, width - 520, width - 70, underTop - 150, underTop - GAP, 60, depth - 20);
+      addHandle({ ...context, depth: depth - 20 - SHUTTER }, width - 520, width - 70, underTop - 150, underTop, "middle");
+    }
+  }
+  if (tableStyle === "hutch") {
+    // An open book shelf on the wall above the table.
+    const hutchBottom = height + 450;
+    const hutchTop = hutchBottom + 380;
+    const hutchDepth = Math.min(300, depth);
+    const hutchMaterial = await createPanelMaterial(shutterLook, library, width, hutchTop - hutchBottom, `${item.clientKey}:table:hutch`);
+    parts.box(hutchMaterial, 0, BOARD, hutchBottom, hutchTop, 0, hutchDepth);
+    parts.box(hutchMaterial, width - BOARD, width, hutchBottom, hutchTop, 0, hutchDepth);
+    parts.box(hutchMaterial, BOARD, width - BOARD, hutchBottom, hutchBottom + BOARD, 0, hutchDepth);
+    parts.box(hutchMaterial, BOARD, width - BOARD, hutchTop - BOARD, hutchTop, 0, hutchDepth);
+    parts.box(context.carcassMaterial, BOARD, width - BOARD, hutchBottom + BOARD, hutchTop - BOARD, 0, BACK_PANEL);
+    addBooks({ ...context, depth: hutchDepth }, hutchBottom + BOARD, hutchTop - BOARD, BOARD, width * 0.6, `${item.clientKey}:hutch`);
+  }
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
   if (hasAccessory(item, "cableManager")) parts.cylinder(library.metal("#2B2C30"), 30, 30, 4, [width - 150, height + 1, 90], [0, 0, 0], 16);
 };
 
@@ -377,6 +532,102 @@ const buildBench = async (context: UnitContext) => {
   if (hasAccessory(item, "cushion")) parts.box(library.fabric(look.fabricAccent), 10, context.width - 10, context.top - 80, context.top, 10, context.depth + SHUTTER - 10);
 };
 
+
+//////////////////////////////CHANGES STARTED////////////////////////////
+/** Swing (jhoola) sizes in mm; the same rail, arm and arm-top sizes as the cut list. */
+const SWING_FRAME = 100;
+const SWING_SEAT = 36;
+const SWING_ARM = 250;
+const SWING_ARM_CAP = 22;
+const SWING_CHAIN_LINK = 46;
+/** Ceiling used when the room's ceiling height is not known. */
+const DEFAULT_SWING_CEILING = 2700;
+
+/** One chain from `from` to `to` (both in the unit's y–z plane at the same x): oval links, every other one turned. */
+const addSwingChain = (parts: PartBuilder, metal: Material, x: number, from: [number, number], to: [number, number]) => {
+  const [y0, z0] = from;
+  const [y1, z1] = to;
+  const rise = y1 - y0;
+  const run = z1 - z0;
+  const length = Math.hypot(rise, run);
+  if (length < SWING_CHAIN_LINK) return;
+  // A link stands along y; turning it about x by this angle lays it along the chain.
+  const tilt = Math.atan2(run, rise);
+  const links = Math.floor(length / (SWING_CHAIN_LINK * 0.8));
+  for (let link = 0; link <= links; link += 1) {
+    const share = link / Math.max(1, links);
+    parts.ellipsoid(metal, [9, SWING_CHAIN_LINK / 2, 3.5], [x, y0 + rise * share, z0 + run * share], 8, [tilt, link % 2 === 0 ? 0 : Math.PI / 2, 0]);
+  }
+};
+
+/**
+ * Hanging swing: seat frame, 2-layer seat, backrest, two arms with arm tops, and four chains (two on each side)
+ * meeting at a hook in the ceiling above the middle of the seat. Cushion accessory: seat cushion and back pillows.
+ */
+const buildSwing = async (context: UnitContext, ceilingHeight: number) => {
+  const { parts, item, look, library, bottom, top, width, depth, shutterLook, carcassMaterial } = context;
+  const seatBottom = bottom + SWING_FRAME;
+  const seatTop = seatBottom + SWING_SEAT;
+  const backThickness = 2 * BOARD;
+  const armThickness = 2 * BOARD;
+  const armTop = seatTop + SWING_ARM;
+
+  // Seat frame, set in 15 mm so the seat overhangs it (a shadow line under the seat).
+  const frameMaterial = await createPanelMaterial(shutterLook, library, width, SWING_FRAME, `${item.clientKey}:swing:frame`);
+  parts.box(frameMaterial, 15, width - 15, bottom, seatBottom, 15, depth - 15);
+  // Seat.
+  const seatMaterial = await createPanelMaterial(shutterLook, library, width, depth, `${item.clientKey}:swing:seat`);
+  parts.box(seatMaterial, 0, width, seatBottom, seatTop, 0, depth);
+  // Backrest with a raised inner panel.
+  const backMaterial = await createPanelMaterial(shutterLook, library, width, top - seatTop, `${item.clientKey}:swing:back`);
+  parts.box(backMaterial, 0, width, seatTop, top, 0, backThickness);
+  if (top - seatTop > 220 && width > 300) parts.box(carcassMaterial, 70, width - 70, seatTop + 90, top - 70, backThickness, backThickness + 6);
+  // Arms and arm tops (the arm tops overhang a little at the front and outside).
+  const armMaterial = await createPanelMaterial(shutterLook, library, depth, SWING_ARM, `${item.clientKey}:swing:arm`);
+  parts.box(armMaterial, 0, armThickness, seatTop, armTop, backThickness, depth);
+  parts.box(armMaterial, width - armThickness, width, seatTop, armTop, backThickness, depth);
+  parts.box(armMaterial, -8, armThickness + 8, armTop, armTop + SWING_ARM_CAP, backThickness, depth + 10);
+  parts.box(armMaterial, width - armThickness - 8, width + 8, armTop, armTop + SWING_ARM_CAP, backThickness, depth + 10);
+
+  if (hasAccessory(item, "cushion")) {
+    const fabric = library.fabric(look.fabricAccent);
+    parts.box(fabric, armThickness + 6, width - armThickness - 6, seatTop, seatTop + 90, backThickness + 6, depth - 15);
+    const pillowCount = width >= 1200 ? 2 : 1;
+    const pillowRadius = Math.min(240, (width - 2 * armThickness - 80) / (2 * pillowCount));
+    for (let pillow = 0; pillow < pillowCount; pillow += 1) {
+      const centreX = width / 2 + (pillowCount === 1 ? 0 : (pillow === 0 ? -1 : 1) * (pillowRadius + 15));
+      parts.ellipsoid(library.fabric(shadeHex(look.fabricAccent)), [pillowRadius, 170, 70], [centreX, seatTop + 90 + 170, backThickness + 75], 16);
+    }
+  }
+
+  // Chains: from the back of the backrest top and the front of each arm top, up to one hook above each side.
+  const ceiling = ceilingHeight > 0 ? ceilingHeight : DEFAULT_SWING_CEILING;
+  const hookY = ceiling - 60;
+  if (hasAccessory(item, "swingChainSet") && hookY > top + 150) {
+    const brass = library.metal("#B08D57");
+    const hookZ = depth / 2;
+    for (const chainX of [armThickness / 2, width - armThickness / 2]) {
+      addSwingChain(parts, brass, chainX, [top, backThickness / 2], [hookY, hookZ]);
+      addSwingChain(parts, brass, chainX, [armTop + SWING_ARM_CAP, depth - 30], [hookY, hookZ]);
+      // Ceiling plate and eye hook.
+      parts.box(brass, chainX - 45, chainX + 45, ceiling - 12, ceiling, hookZ - 45, hookZ + 45);
+      parts.ellipsoid(brass, [14, 30, 5], [chainX, ceiling - 40, hookZ], 10);
+    }
+  }
+};
+
+/** A slightly darker shade of a hex colour (back pillows a shade deeper than the seat cushion). */
+const shadeHex = (hex: string): string => {
+  const value = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!value) return hex;
+  const number = parseInt(value[1], 16);
+  const channel = (shift: number) => Math.round(((number >> shift) & 255) * 0.82).toString(16).padStart(2, "0");
+  return `#${channel(16)}${channel(8)}${channel(0)}`;
+};
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
+
 const buildSink = async (context: UnitContext) => {
   await buildStorage(context);
   const { parts, library, top, width, depth } = context;
@@ -395,26 +646,50 @@ const buildSink = async (context: UnitContext) => {
  * Builds one modular unit in its own space (mm): x from 0 to its width, y up from the floor, z from the wall
  * (0) to the front (depth). The caller places it on its wall or on the floor.
  */
-export const buildFurnitureUnit = async (item: EditorFurniture, look: RoomFurnitureLook, library: MaterialLibrary): Promise<Group> => {
+// export const buildFurnitureUnit = async (item: EditorFurniture, look: RoomFurnitureLook, library: MaterialLibrary): Promise<Group> => {
+  
+//////////////////////////////CHANGES STARTED////////////////////////////
+// export const buildFurnitureUnit = async (item: EditorFurniture, look: RoomFurnitureLook, library: MaterialLibrary): Promise<Group> => {
+// ceilingHeight (mm, optional): where a swing's chains are hooked; other units ignore it.
+export const buildFurnitureUnit = async (item: EditorFurniture, look: RoomFurnitureLook, library: MaterialLibrary, ceilingHeight = 0): Promise<Group> => {
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
   const parts = new PartBuilder();
   // A unit can have its own finish; otherwise it uses the room's shutter finish.
   // const override = item.shutterFinishOverride;
 
+
   // const override = item.materialOverrides?.shutterFinish;
+  // console.log("🔍 override read:", { item: item.clientKey, override });
 
-  // const shutterLook: ShutterLook =
-  //   override && isShutterFinishKind(override.materialType)
-  //     ? { finishKind: override.materialType, colour: override.colour || look.shutter.colour, textureImageUrl: override.textureImageUrl }
-  //     : look.shutter;
+  // const shutterLook: ShutterLook = {
+  //   finishKind: override && isShutterFinishKind(override.materialType) ? override.materialType : look.shutter.finishKind,
+  //   colour: override?.colour || look.shutter.colour,
+  //   textureImageUrl: override?.textureImageUrl || look.shutter.textureImageUrl,
+  // };
 
-  const override = item.materialOverrides?.shutterFinish;
-  console.log("🔍 override read:", { item: item.clientKey, override });
 
-  const shutterLook: ShutterLook = {
-    finishKind: override && isShutterFinishKind(override.materialType) ? override.materialType : look.shutter.finishKind,
-    colour: override?.colour || look.shutter.colour,
-    textureImageUrl: override?.textureImageUrl || look.shutter.textureImageUrl,
-  };
+  
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  // "Own finish for this unit" in the design panel saves to item.shutterFinishOverride; a variant's hand-picked
+  // material saves to item.materialOverrides.shutterFinish. Only the second was read, so the unit's own finish
+  // and colour never showed. The design-panel choice wins, then the variant pick, then the room's finish.
+  const ownFinish = item.shutterFinishOverride && isShutterFinishKind(item.shutterFinishOverride.materialType) ? item.shutterFinishOverride : null;
+  const variantFinish = item.materialOverrides?.shutterFinish;
+  const override = ownFinish ?? (variantFinish && isShutterFinishKind(variantFinish.materialType) ? variantFinish : null);
+
+  // With an own finish, its texture photo is used as it is: empty means a plain colour, so the room's brand photo
+  // must not cover the colour picked for this unit.
+  const shutterLook: ShutterLook = override
+    ? {
+        finishKind: override.materialType as ShutterLook["finishKind"],
+        colour: override.colour || look.shutter.colour,
+        textureImageUrl: override.textureImageUrl ?? "",
+      }
+    : look.shutter;
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
 
 
   
@@ -458,6 +733,11 @@ export const buildFurnitureUnit = async (item: EditorFurniture, look: RoomFurnit
     case "sink":
       await buildSink(context);
       break;
+        //////////////////////////////CHANGES STARTED////////////////////////////
+    case "swing":
+      await buildSwing({ ...context, depth: item.depth }, ceilingHeight);
+      break;
+    ///////////////////////////////CHAGNES ENDED////////////////////////////////////
     default:
       await buildStorage(context);
   }

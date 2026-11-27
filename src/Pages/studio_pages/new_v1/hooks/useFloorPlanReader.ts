@@ -1,12 +1,28 @@
+
+
+//  usefloorplanreader.ts 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+// import { recognizePlanText } from "../planReader/ocrTextReader";   (OCR removed: tesseract.js can be uninstalled)
+// import { analyseAiFloorPlan } from "../planReader/aiPlanReader";
+
+// import type { AiFloorPlanResult } from "../planReader/aiPlanReader";
+
+import type { FloorPlanAnalysis } from "../planReader/floorPlanAnalysis";
+import { standardFurnitureWidth } from "../planReader/furnitureTextReader";
+import { FURNITURE_CATALOG } from "../catalog/furnitureCatalog";
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { analyseFloorPlanPage } from "../planReader/floorPlanAnalysis";
 import { parseTypedLength } from "../planReader/lengthParsing";
 import type { LengthDisplayUnit } from "../planReader/lengthParsing";
 import { assignOpeningsToRooms } from "../planReader/openingReader";
 import { openPdfDocument, renderPdfPage } from "../planReader/pdfPageReader";
-import type { AssignedOpening, DetectedRoom, OpeningSchedule, OpeningTag, PixelBox, PlanPixelMap } from "../planReader/planReader.types";
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+import type { AssignedOpening, DetectedFurniture, DetectedRoom, OpeningSchedule, OpeningTag, PixelBox, PlanPixelMap, PlanTextItem } from "../planReader/planReader.types";
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 import { roomBoxOnPage } from "../planReader/wallFitting";
+import { analyseAiFloorPlan, type AiFloorPlanResult } from "../planReader/aiPlanReader";
 
 export type FloorPlanReaderPhase = "waitingForFile" | "reading" | "ready" | "failed";
 
@@ -28,14 +44,55 @@ const MINIMUM_DRAWN_BOX_PIXELS = 8;
 
 const isPdfFile = (file: File): boolean => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+/** How the rooms on screen were read: "normal" = pdf.js text of the PDF, "ai" = Gemini through the backend. */
+export type FloorPlanReadMethod = "normal" | "ai";
+
+export interface FloorPlanReaderOptions {
+  /** Sends the page image to the backend and returns Gemini's answer ("Extract with AI"). */
+  readWithAi?: (pageImage: Blob, pageNumber: number) => Promise<AiFloorPlanResult>;
+}
+
+/** The page as it was read, kept so "Normal extract" and "Extract with AI" can read it again without re-rendering. */
+interface LastReadPage {
+  pageNumber: number;
+  textItems: PlanTextItem[];
+  pixels: ImageData;
+}
+
+/** A copy of a text item with its "used" flag cleared, so the page can be read again from the start. */
+const freshTextItem = (item: PlanTextItem): PlanTextItem => ({ ...item, isUsedForRoom: false });
+
+/** The page pixels as a JPEG for the AI (smaller than PNG; the plan stays sharp enough at 2200 px). */
+const pageImageOf = (pixels: ImageData): Promise<Blob> =>
+  new Promise((resolve, reject) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = pixels.width;
+    canvas.height = pixels.height;
+    const context = canvas.getContext("2d");
+    if (!context) return reject(new Error("This browser cannot prepare the plan image"));
+    context.putImageData(pixels, 0, 0);
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not prepare the plan image"))), "image/jpeg", 0.88);
+  });
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
 /**
  * Everything the floor-plan review popup needs: reading the PDF, the detected rooms and openings,
  * and the user's edits. The canvas element is owned by the popup and passed in through `canvasReference`.
  */
-export const useFloorPlanReader = () => {
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+export const useFloorPlanReader = (options: FloorPlanReaderOptions = {}) => {
+  const { readWithAi } = options;
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
   const canvasReference = useRef<HTMLCanvasElement | null>(null);
   const pdfDocumentReference = useRef<PDFDocumentProxy | null>(null);
   const nextReviewKeyReference = useRef(1);
+  ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  const nextFurnitureKeyReference = useRef(1);
+  const lastPageReference = useRef<LastReadPage | null>(null);
+  const [furniture, setFurniture] = useState<DetectedFurniture[]>([]);
+  const [readMethod, setReadMethod] = useState<FloorPlanReadMethod>("normal");
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 
   const [file, setFile] = useState<File | null>(null);
   const [pageCount, setPageCount] = useState(0);
@@ -64,6 +121,67 @@ export const useFloorPlanReader = () => {
 
   useEffect(() => destroyPdfDocument, [destroyPdfDocument]);
 
+  ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  /** Puts one reading of the page (normal or AI) on screen. */
+  const applyAnalysis = useCallback((analysis: FloorPlanAnalysis, method: FloorPlanReadMethod) => {
+    nextReviewKeyReference.current = analysis.rooms.reduce((highest, room) => Math.max(highest, room.reviewKey), 0) + 1;
+    nextFurnitureKeyReference.current = analysis.furniture.reduce((highest, item) => Math.max(highest, item.furnitureKey), 0) + 1;
+    setRooms(analysis.rooms);
+    setFurniture(analysis.furniture);
+    setOpeningTags(analysis.openingTags);
+    setOpeningSchedule(analysis.openingSchedule);
+    setPixelMap(analysis.pixelMap);
+    setMillimetresPerPixel(analysis.millimetresPerPixel);
+    setDetectedLengthUnit(analysis.lengthUnit);
+    setDisplayUnit(analysis.lengthUnit);
+    setWarnings(analysis.warnings);
+    setReadMethod(method);
+    setSelectedReviewKey(null);
+    const roomsWithSizes = analysis.rooms.filter((room) => room.width > 0).length;
+    const furnitureText = analysis.furniture.length > 0 ? ` ${analysis.furniture.length} furniture found inside the rooms.` : " No furniture labels found; add furniture under each room if needed.";
+    const methodText = method === "ai" ? "with AI" : "from the PDF text";
+    setStatus(
+      analysis.status === "roomsRead"
+        ? {
+          phase: "ready",
+          tone: "success",
+          message: `${roomsWithSizes} rooms read ${methodText}.${furnitureText} Check each box sits in its room and fix anything off. If rooms are missing or wrong, try ${method === "ai" ? "Normal extract" : "Extract with AI"}.`,
+        }
+        : {
+          phase: "ready",
+          tone: "warning",
+          message: method === "ai"
+            ? "The AI could not read room sizes on this page. Try Normal extract, or use “Draw a room”, drag over each room, then type its width and depth."
+            : "No readable room sizes in this PDF's text (it may be a scan or the text may be drawn as lines). Click “Extract with AI”, or use “Draw a room”.",
+        }
+    );
+  }, []);
+
+  /** "Normal extract": reads the page again from the PDF text (pdf.js), with no AI. */
+  const extractNormally = useCallback(() => {
+    const lastPage = lastPageReference.current;
+    if (!lastPage) return;
+    applyAnalysis(analyseFloorPlanPage(lastPage.textItems.map(freshTextItem), lastPage.pixels), "normal");
+  }, [applyAnalysis]);
+
+  /** "Extract with AI": sends the page image to the backend (Gemini) and shows its rooms and furniture for review. */
+  const extractWithAi = useCallback(async () => {
+    const lastPage = lastPageReference.current;
+    if (!lastPage || !readWithAi) return;
+    setStatus({ phase: "reading", tone: "neutral", message: "Reading the plan with AI… this can take up to a minute." });
+    try {
+      const aiResult = await readWithAi(await pageImageOf(lastPage.pixels), lastPage.pageNumber);
+      applyAnalysis(analyseAiFloorPlan(aiResult, lastPage.textItems.map(freshTextItem), lastPage.pixels, 1, 1), "ai");
+    } catch (aiError) {
+      setStatus({
+        phase: "ready",
+        tone: "danger",
+        message: `${aiError instanceof Error ? aiError.message : "AI extraction failed"}. The rooms on screen are unchanged; try again or use Normal extract.`,
+      });
+    }
+  }, [applyAnalysis, readWithAi]);
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
   const readPage = useCallback(async (pageNumber: number) => {
     const pdfDocument = pdfDocumentReference.current;
     const canvas = canvasReference.current;
@@ -75,36 +193,18 @@ export const useFloorPlanReader = () => {
       const page = await renderPdfPage(pdfDocument, pageNumber, canvas);
       // Let the "Reading" message paint before the wall scan, which takes a moment on large plans.
       await new Promise((resolve) => window.setTimeout(resolve, 20));
-      const analysis = analyseFloorPlanPage(page.textItems, page.pixels);
-      const highestKey = analysis.rooms.reduce((highest, room) => Math.max(highest, room.reviewKey), 0);
-      nextReviewKeyReference.current = highestKey + 1;
+      ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+      // OCR (tesseract.js) is removed: a plan with no text is read with "Extract with AI" instead.
+      lastPageReference.current = { pageNumber, textItems: page.textItems, pixels: page.pixels };
       setRenderedPage({ pageNumber, renderScale: page.renderScale, widthInPixels: page.pageWidthInPixels, heightInPixels: page.pageHeightInPixels });
-      setRooms(analysis.rooms);
-      setOpeningTags(analysis.openingTags);
-      setOpeningSchedule(analysis.openingSchedule);
-      setPixelMap(analysis.pixelMap);
-      setMillimetresPerPixel(analysis.millimetresPerPixel);
-      setDetectedLengthUnit(analysis.lengthUnit);
-      setDisplayUnit(analysis.lengthUnit);
-      setWarnings(analysis.warnings);
-      const roomsWithSizes = analysis.rooms.filter((room) => room.width > 0).length;
-      setStatus(
-        analysis.status === "roomsRead"
-          ? {
-              phase: "ready",
-              tone: "success",
-              message: `${roomsWithSizes} rooms read from the drawing. Sizes are exactly as written; boxes are fitted to the walls. Check each box sits in its room, fix anything off, then create the rooms.`,
-            }
-          : {
-              phase: "ready",
-              tone: "warning",
-              message: "This page has no readable room sizes (it may be a scan). Use “Draw a room”, drag over each room, then type its width and depth.",
-            }
-      );
+      applyAnalysis(analyseFloorPlanPage(page.textItems.map(freshTextItem), page.pixels), "normal");
+      ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
     } catch (readError) {
       setStatus({ phase: "failed", tone: "danger", message: `Could not read page ${pageNumber}: ${readError instanceof Error ? readError.message : "unknown error"}` });
     }
-  }, []);
+  ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  }, [applyAnalysis]);
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 
   const loadFile = useCallback(
     async (selectedFile: File) => {
@@ -119,6 +219,11 @@ export const useFloorPlanReader = () => {
       destroyPdfDocument();
       setFile(selectedFile);
       setRooms([]);
+      ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+      setFurniture([]);
+      lastPageReference.current = null;
+      ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
       setRenderedPage(null);
       setStatus({ phase: "reading", tone: "neutral", message: "Opening the PDF…" });
       try {
@@ -195,12 +300,12 @@ export const useFloorPlanReader = () => {
         const box = room.box;
         const turnedBox: PixelBox | null = box
           ? (() => {
-              const centreX = (box.left + box.right) / 2;
-              const centreY = (box.top + box.bottom) / 2;
-              const halfWidth = (box.bottom - box.top) / 2;
-              const halfHeight = (box.right - box.left) / 2;
-              return { left: centreX - halfWidth, top: centreY - halfHeight, right: centreX + halfWidth, bottom: centreY + halfHeight };
-            })()
+            const centreX = (box.left + box.right) / 2;
+            const centreY = (box.top + box.bottom) / 2;
+            const halfWidth = (box.bottom - box.top) / 2;
+            const halfHeight = (box.right - box.left) / 2;
+            return { left: centreX - halfWidth, top: centreY - halfHeight, right: centreX + halfWidth, bottom: centreY + halfHeight };
+          })()
           : null;
         return { ...room, width: room.depth, depth: room.width, box: turnedBox };
       })
@@ -209,6 +314,9 @@ export const useFloorPlanReader = () => {
 
   const removeRoom = useCallback((reviewKey: number) => {
     setRooms((currentRooms) => currentRooms.filter((room) => room.reviewKey !== reviewKey));
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    setFurniture((currentFurniture) => currentFurniture.filter((item) => item.roomReviewKey !== reviewKey));
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
     setSelectedReviewKey((currentKey) => (currentKey === reviewKey ? null : currentKey));
   }, []);
 
@@ -247,6 +355,10 @@ export const useFloorPlanReader = () => {
     destroyPdfDocument();
     setFile(null);
     setRooms([]);
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    setFurniture([]);
+    lastPageReference.current = null;
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
     setRenderedPage(null);
     setPixelMap(null);
     setOpeningTags([]);
@@ -262,6 +374,36 @@ export const useFloorPlanReader = () => {
   );
 
   const boxForRoom = useCallback((room: DetectedRoom) => roomBoxOnPage(room, millimetresPerPixel), [millimetresPerPixel]);
+
+  ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  /** Adds a furniture to a room by hand (standard size; the plan gives no furniture sizes). */
+  const addFurniture = useCallback((roomReviewKey: number, furnitureType: string) => {
+    const catalogEntry = FURNITURE_CATALOG[furnitureType];
+    if (!catalogEntry) return;
+    const furnitureKey = nextFurnitureKeyReference.current;
+    nextFurnitureKeyReference.current += 1;
+    setFurniture((currentFurniture) => [
+      ...currentFurniture,
+      { furnitureKey, roomReviewKey, furnitureType, label: catalogEntry.displayName, position: null, width: standardFurnitureWidth(furnitureType), source: "addedByUser" },
+    ]);
+  }, []);
+
+  const removeFurniture = useCallback((furnitureKey: number) => {
+    setFurniture((currentFurniture) => currentFurniture.filter((item) => item.furnitureKey !== furnitureKey));
+  }, []);
+
+  /** Changes what a found label is (e.g. "BED" read as a queen bed → king bed). */
+  const changeFurnitureType = useCallback((furnitureKey: number, furnitureType: string) => {
+    if (!FURNITURE_CATALOG[furnitureType]) return;
+    setFurniture((currentFurniture) => currentFurniture.map((item) => (item.furnitureKey === furnitureKey ? { ...item, furnitureType, width: standardFurnitureWidth(furnitureType) } : item)));
+  }, []);
+
+  const furnitureByRoom: Map<number, DetectedFurniture[]> = useMemo(() => {
+    const byRoom = new Map<number, DetectedFurniture[]>();
+    for (const item of furniture) byRoom.set(item.roomReviewKey, [...(byRoom.get(item.roomReviewKey) ?? []), item]);
+    return byRoom;
+  }, [furniture]);
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 
   return {
     canvasReference,
@@ -289,6 +431,18 @@ export const useFloorPlanReader = () => {
     moveRoomBox,
     resetReader,
     boxForRoom,
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    furniture,
+    furnitureByRoom,
+    addFurniture,
+    removeFurniture,
+    changeFurnitureType,
+    readMethod,
+    canReadWithAi: Boolean(readWithAi),
+    extractNormally,
+    extractWithAi,
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
     setDisplayUnit,
     setIsDrawingMode,
     setSelectedReviewKey,

@@ -1,8 +1,16 @@
+
+
+
 // variantEdits.ts 
 // import { LIGHT_CATALOG } from "../../catalog/lightingCatalog";
 // import { LIGHT_CATALOG } from "../../catalog/lightingCatalog";
 import type { EditorRoom } from "../../editor/editorModel";
 import type { FurnitureMaterials, MaterialSelection, WallLabel } from "../../types/studio.types";
+import type { MasterMaterialKey } from "../../types/studio.types";
+//////////////////CHANGES STARTED //////////////////////////
+import { hasBackPanel } from "../../production/cutList";
+/////////////////////////CHGNES ENDED/////////////////////////
+
 
 export type VariantEdit =
   | { kind: "furnitureMaterial"; roomKey: string; furnitureKeys: string[]; role: keyof FurnitureMaterials; selection: MaterialSelection }
@@ -16,6 +24,10 @@ export type VariantEdit =
   | { kind: "opening"; roomKey: string; openingKey: string; selection: MaterialSelection }
   | { kind: "decor"; roomKey: string; decorKey: string; selection: MaterialSelection }
   | { kind: "lightQuantity"; roomKey: string; lightKeys: string[]; quantity: number; unit: "piece" | "runningFoot" }
+  //////////////////CHANGES STARTED //////////////////////////
+  // A quantity typed by hand for one material of one or more furniture (null: back to the calculated quantity).
+  | { kind: "furnitureQuantity"; roomKey: string; furnitureKeys: string[]; role: keyof FurnitureMaterials; quantity: number | null }
+  /////////////////////////CHGNES ENDED/////////////////////////
 // | { kind: "additionalCharges"; charges: AdditionalCharge[] }
 
 const EMPTY_SELECTION: MaterialSelection = {
@@ -70,6 +82,19 @@ export const applyVariantEdit = (room: EditorRoom, edit: VariantEdit): EditorRoo
       return updatedRoom;
     }
 
+    //////////////////CHANGES STARTED //////////////////////////
+    case "furnitureQuantity":
+      return {
+        ...room,
+        furniture: room.furniture.map((item) => {
+          if (!edit.furnitureKeys.includes(item.clientKey)) return item;
+          const materialQuantities = { ...(item.materialQuantities ?? {}) };
+          if (edit.quantity == null || !(edit.quantity >= 0)) delete materialQuantities[edit.role];
+          else materialQuantities[edit.role] = edit.quantity;
+          return { ...item, materialQuantities: Object.keys(materialQuantities).length > 0 ? materialQuantities : null };
+        }),
+      };
+    /////////////////////////CHGNES ENDED/////////////////////////
     case "furnitureLabour":
       return {
         ...room,
@@ -157,4 +182,58 @@ export const applyVariantEdit = (room: EditorRoom, edit: VariantEdit): EditorRoo
     case "decor":
       return { ...room, decorItems: room.decorItems.map((item) => (item.clientKey === edit.decorKey ? withMaterial(item, edit.selection) : item)) };
   }
+};
+
+/* ------------------------------------------------------------------ */
+/* Whole-home (master) plywood and laminates                           */
+/* ------------------------------------------------------------------ */
+
+/** The furniture material each whole-home choice sets. Inner laminate has no furniture-level choice in the studio:
+ * it is only saved on the studio and passed to the internal quote. */
+export const MASTER_MATERIAL_ROLE: Record<MasterMaterialKey, keyof FurnitureMaterials | null> = {
+  plywood: "carcassBoard",
+  outerLaminate: "shutterFinish",
+  innerLaminate: null,
+  //////////////////CHANGES STARTED //////////////////////////
+  backPanel: "backPanel",
+  /////////////////////////CHGNES ENDED/////////////////////////
+};
+
+/** True when this furniture's material was chosen by hand (for that furniture, or with the room tick). Choices
+ * saved before "appliedBy" existed were also made by hand on this page, so they count as hand-picked too. */
+export const isHandPicked = (selection: MaterialSelection | null | undefined): boolean =>
+  Boolean(selection?.rateConfigurationItemId) && selection?.appliedBy !== "master";
+
+/**
+ * Applies a whole-home plywood / outer laminate to every furniture of one room. Furniture whose material was chosen
+ * by hand keep it, unless replaceHandPicked is true. selection null clears the whole-home choice: furniture that
+ * had it go back to the room's material. Catalogue products (bought ready) are not changed.
+ */
+export const applyMasterMaterial = (room: EditorRoom, key: MasterMaterialKey, selection: MaterialSelection | null, replaceHandPicked: boolean): EditorRoom => {
+  const role = MASTER_MATERIAL_ROLE[key];
+  if (!role) return room;
+  const furniture = room.furniture.map((item) => {
+    if (item.pricingMethod === "rateConfigurationItem") return item;
+    //////////////////CHANGES STARTED //////////////////////////
+    // The whole-home back panel goes only to furniture that has a back panel (a wardrobe yes, a bed no).
+    if (role === "backPanel" && !hasBackPanel(item.furnitureType)) return item;
+    /////////////////////////CHGNES ENDED/////////////////////////
+    const current = item.materialOverrides?.[role];
+    if (!selection) {
+      if (current?.appliedBy !== "master") return item;
+      return { ...item, materialOverrides: { ...(item.materialOverrides ?? emptyMaterials()), [role]: { ...EMPTY_SELECTION } } };
+    }
+    if (!replaceHandPicked && isHandPicked(current)) return item;
+    const effective = current?.rateConfigurationItemId ? current : room.furnitureMaterials[role];
+    // Outer laminate: the look (library swatch) stays; only the brand and rate change, as on the furniture picker.
+    const chosen: MaterialSelection = role === "shutterFinish"
+      ? { ...selection, textureImageUrl: effective.textureImageUrl, libraryDesignId: effective.libraryDesignId ?? null, appliedBy: "master" }
+      : { ...selection, appliedBy: "master" };
+    return { ...item, materialOverrides: { ...(item.materialOverrides ?? emptyMaterials()), [role]: chosen } };
+  });
+  // Same as the furniture picker: an outer laminate choice also becomes the room's shutter finish.
+  const furnitureMaterials = selection && role === "shutterFinish"
+    ? { ...room.furnitureMaterials, shutterFinish: { ...room.furnitureMaterials.shutterFinish, ...selection, textureImageUrl: room.furnitureMaterials.shutterFinish.textureImageUrl, libraryDesignId: room.furnitureMaterials.shutterFinish.libraryDesignId ?? null } }
+    : room.furnitureMaterials;
+  return { ...room, furniture, furnitureMaterials };
 };

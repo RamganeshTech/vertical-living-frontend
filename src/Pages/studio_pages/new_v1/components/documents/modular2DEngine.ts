@@ -30,6 +30,10 @@ function autoBays(unit: ModularFurnitureItem, build: string, W: number, H: numbe
     if (build === "drawers") return [{ ...empty(), drawers: Math.max(1, drawerCount), fillDrawers: true }];
     if (build === "sink") return [{ ...empty(), shelves: 0, sink: true }];
     //   if (build === "lockers") { const nc = Math.max(1, Math.round(W / 450)); return Array.from({ length: nc }, () => ({ ...empty(), shelves: shelfCount })); }
+       //////////////////////////////CHANGES STARTED////////////////////////////
+    // Swing: one open seat box, no dividers or shelves.
+    if (build === "swing") return [{ ...empty(), shelves: 0 }];
+    ///////////////////////////////CHAGNES ENDED////////////////////////////////////
     if (hasRod) {
         if (W >= 900 && shelfCount > 0) return [{ ...empty(), rod: true, hang: Math.min(1400, H - 600), shelves: 1 }, { ...empty(), shelves: shelfCount, drawers: drawerCount, drawerH: 200 }];
         return [{ ...empty(), rod: true, hang: Math.min(1400, H - 500), shelves: Math.max(1, Math.min(shelfCount, 1)), drawers: drawerCount }];

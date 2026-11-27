@@ -18,6 +18,8 @@ import ClientStudioSinglePage from './Pages/studio_pages/new_v1/clientStudioVari
 import ClientStudioMainPage from './Pages/studio_pages/new_v1/clientStudioVariant/pages/ClientStudioMainPage';
 import SharedStudioVariantPage from './Pages/studio_pages/new_v1/clientStudioVariant/pages/SharedStudioVariantPage';
 import LibraryDesignPage from './Pages/libraryDesign_pages/LibraryDesignPage';
+import  LabourEngineMain  from './Pages/studio_pages/new_v1/labourEngine/LabourEngineMain';
+import HubsMain from './Pages/hubs_pages/HubsMain';
 const PrivacyPolicy = lazy(() => import('./Pages/Home/PrivacyPolicy'));
 const TermsAndConditions = lazy(() => import('./Pages/Home/TermsAndConditions'));
 const MetaAdAccountMain = lazy(() => import('./Pages/Lead_pages/MetaLead_Pages/metaAdAccount_pages/MetaAdAccountMain'));
@@ -1401,6 +1403,22 @@ function App() {
               requiredAction={['list', 'edit', "create", "delete"]}
             >
               <LibraryDesignPage />
+            </ProtectedRoutes>} />
+
+            <Route path="labour-engine" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff"]}
+              requiredDepartment="labourengine"
+              // ⭐ Allow entry if they can do ANY of these things
+              requiredAction={['list', 'edit', "create", "delete"]}
+            >
+              <LabourEngineMain />
+            </ProtectedRoutes>} />
+
+             <Route path="hubs" element={<ProtectedRoutes allowedRoles={["owner", "CTO", "staff", "worker"]}
+              requiredDepartment="hub"
+              // ⭐ Allow entry if they can do ANY of these things
+              requiredAction={['list', 'edit', "create", "delete"]}
+            >
+              <HubsMain />
             </ProtectedRoutes>} />
 
 

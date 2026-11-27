@@ -7,6 +7,18 @@ const MAX_TILE_SIDE = 1024;
 const CROP_FRACTION = 0.88; // drops the border and label edges of a product photo
 const cache = new Map<string, Promise<THREE.CanvasTexture | null>>();
 
+//////////////////////////////CHANGES STARTED////////////////////////////
+// Tiles that have finished loading (null = the picture could not be loaded), so a rebuild can use them at once
+// instead of waiting for a promise.
+const loadedTiles = new Map<string, THREE.CanvasTexture | null>();
+
+/** The tile for a picture URL if it has already loaded; undefined while it is still loading or not asked for yet. */
+export const getLoadedMaterialTexture = (url: string): THREE.CanvasTexture | null | undefined => (url ? loadedTiles.get(url) : null);
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
+
+
+
 // const loadImage = (url: string): Promise<HTMLImageElement> =>
 //   new Promise((resolve, reject) => {
 //     const image = new Image();
@@ -101,9 +113,19 @@ export const loadMaterialTexture = (url: string): Promise<THREE.CanvasTexture | 
         texture.colorSpace = THREE.SRGBColorSpace; // on three older than r152 use texture.encoding = THREE.sRGBEncoding
         texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
         texture.anisotropy = 8;
+        //////////////////////////////CHANGES STARTED////////////////////////////
+        loadedTiles.set(url, texture);
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
         return texture;
       })
-      .catch(() => null);
+      //////////////////////////////CHANGES STARTED////////////////////////////
+      // .catch(() => null);
+      .catch(() => {
+        loadedTiles.set(url, null);
+        return null;
+      });
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
     cache.set(url, pending);
   }
   return pending;
@@ -159,4 +181,7 @@ export const texturePanel = (tile: THREE.Texture, options: PanelTextureOptions):
 export const disposeMaterialTextures = () => {
   cache.forEach((pending) => void pending.then((texture) => texture?.dispose()));
   cache.clear();
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  loadedTiles.clear();
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
 };

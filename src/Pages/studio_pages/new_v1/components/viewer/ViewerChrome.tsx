@@ -99,7 +99,7 @@ export const ViewerTopBar = ({ editor, studio, onBack, onOpenDocuments, isExpand
         <button
           type="button"
           onClick={editor.save}
-          disabled={!editor.canSave || editor.isSaving}
+          disabled={!editor.canSave || editor.isSaving || !editor.labour.isReady}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${editor.canSave ? "bg-orange-500 text-white hover:bg-orange-600" : "bg-white/10 text-white/70"}`}
           title="Save (Ctrl + S)"
         >

@@ -1,15 +1,19 @@
+//  md sir version but still some changes
+
 // import React, { createRef, useEffect, useMemo, useRef, useState } from "react";
 // import { useNavigate, useParams } from "react-router-dom";
 // import { useGenerateQuotePdf, useGetMaterialBrands, useGetMaterialQuoteSingleEntry } from "../../../apiList/Quote Api/QuoteVariant Api/quoteVariantApi";
 // import { type FurnitureBlock, type SimpleItemRow } from "../Quote Generate Pages/QuoteGenerate Main/FurnitureForm";
-// import FurnitureQuoteVariantForm, { getRateForThickness, type FurnitureQuoteRef } from "./FurnitureQuoteVariantForm";
+// ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+// import FurnitureQuoteVariantForm, { brandOptionForId, getRateForThickness, type FurnitureQuoteRef } from "./FurnitureQuoteVariantForm";
+// ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+// // import FurnitureQuoteVariantForm, { getRateForThickness, type FurnitureQuoteRef } from "./FurnitureQuoteVariantForm";
 // import MaterialOverviewLoading from "../../Stage Pages/MaterialSelectionRoom/MaterailSelectionLoadings/MaterialOverviewLoading";
 // import { toast } from "../../../utils/toast";
 // import { Button } from "../../../components/ui/Button";
 // // import { downloadImage } from "../../../utils/downloadFile";
-// import SearchSelect from "../../../components/ui/SearchSelect";
 // import { Card } from "../../../components/ui/Card";
-// import { useGetLabourRateConfigCategories, useGetSingleLabourCost } from "../../../apiList/Quote Api/RateConfig Api/labourRateconfigApi";
+// import { useGetSingleLabourCostByCategoryName } from "../../../apiList/Quote Api/RateConfig Api/labourRateconfigApi";
 // import { useAuthCheck } from "../../../Hooks/useAuthCheck";
 // // import { Label } from "../../../components/ui/Label";
 // import SearchSelectNew from "../../../components/ui/SearchSelectNew";
@@ -21,25 +25,47 @@
 //     const navigate = useNavigate()
 
 //     const { data: quote, isLoading: quoteLoading } = useGetMaterialQuoteSingleEntry(organizationId!, quoteId!);
-//     let { data: materialBrands, isLoading: loadingBrands } = useGetMaterialBrands(organizationId!, "plywood");
 //     // let { data: laminateBrands } = useGetMaterialBrands(organizationId!, "Laminate");
+//     let { data: materialBrands, isLoading: loadingBrands } = useGetMaterialBrands(organizationId!, "plywood");
 //     let { data: innerLaminateBrands } = useGetMaterialBrands(organizationId!, "inner laminate"); // 🆕
 //     let { data: outerLaminateBrands } = useGetMaterialBrands(organizationId!, "outer laminate"); // 🆕
 
 
-//     const [selectedLabourCategory, setSelectedLabourCategory] = useState({
-//         categoryId: "",
-//         categoryName: ""
+//     // const [selectedLabourCategory, setSelectedLabourCategory] = useState({
+//     //     categoryId: "",
+//     //     categoryName: ""
+//     // });
+
+//     // let { data: labourCost = 0 } = useGetSingleLabourCost({ organizationId: organizationId!, categoryId: selectedLabourCategory.categoryId });
+
+//     // let { data: allLabourCategory = [] } = useGetLabourRateConfigCategories(organizationId!);
+
+//     // const allLabourCategoryOptions = (allLabourCategory || []).map((labour: any) => ({
+//     //     value: labour._id,
+//     //     label: labour.name,
+//     // }))
+
+
+//     // ✅ 1. Pre-fetch all Labour Rates instantly on page load
+//     const { data: labourCost = 0 } = useGetSingleLabourCostByCategoryName({
+//         organizationId: organizationId!,
+//         categoryName: "plywood"
 //     });
 
-//     let { data: labourCost = 0 } = useGetSingleLabourCost({ organizationId: organizationId!, categoryId: selectedLabourCategory.categoryId });
+//     // const { data: civilLabourCost = 0 } = useGetSingleLabourCostByCategoryName({
+//     //     organizationId: organizationId!,
+//     //     categoryName: "civil"
+//     // });
 
-//     let { data: allLabourCategory = [] } = useGetLabourRateConfigCategories(organizationId!);
+//     // const { data: electricalLabourCost = 0 } = useGetSingleLabourCostByCategoryName({
+//     //     organizationId: organizationId!,
+//     //     categoryName: "electrical"
+//     // });
 
-//     const allLabourCategoryOptions = (allLabourCategory || []).map((labour: any) => ({
-//         value: labour._id,
-//         label: labour.name,
-//     }))
+//     // const { data: plumbingLabourCost = 0 } = useGetSingleLabourCostByCategoryName({
+//     //     organizationId: organizationId!,
+//     //     categoryName: "plumbing"
+//     // });
 
 
 
@@ -52,17 +78,13 @@
 //     const [selectedInnerBrand, setSelectedInnerBrand] = useState<string | null>(null);
 //     const [selectedOuterBrand, setSelectedOuterBrand] = useState<string | null>(null);
 
+//     const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
+//     const [selectedInnerBrandId, setSelectedInnerBrandId] = useState<string | null>(null);
+//     const [selectedOuterBrandId, setSelectedOuterBrandId] = useState<string | null>(null);
+
 //     const [globalTransportation, setGlobalTransportation] = useState<number>(0);
 //     const [globalProfitPercent, setGlobalProfitPercent] = useState<number>(0);
 
-//     useEffect(() => {
-//         if (quote) {
-//             setGlobalTransportation(quote?.globalTransportation || 0);
-//             setGlobalProfitPercent(quote?.globalProfitPercent || 0);
-//             setCommonProfitOverride(quote?.commonProfitOverride || 0)
-
-//         }
-//     }, [quote]);
 
 
 //     // 3. Common Materials State
@@ -70,10 +92,22 @@
 
 //     const [commonProfitOverride, setCommonProfitOverride] = useState<number>(0);
 
-//     // Initialize Common Materials from Quote data
+
+
+
+//     // New version
+//     // ✅ Unified Hydration: Initialize all quote-related state in one pass
 //     useEffect(() => {
-//         if (quote?.commonMaterials) {
-//             setCommonMaterials(quote.commonMaterials);
+//         if (quote) {
+//             // Initialize Global Overhead Settings
+//             setGlobalTransportation(quote.globalTransportation || 0);
+//             setGlobalProfitPercent(quote.globalProfitPercent || 0);
+//             setCommonProfitOverride(quote.commonProfitOverride || 0);
+
+//             // Initialize Common Materials List
+//             if (quote.commonMaterials) {
+//                 setCommonMaterials(quote.commonMaterials);
+//             }
 //         }
 //     }, [quote]);
 
@@ -85,15 +119,20 @@
 //     // Helper to transform brand data (Reuse this logic for all 3 brand types)
 //     const transformBrandData = (brands: any[]) => {
 //         if (!brands) return {};
-//         const brandMap: Record<string, { thickness: string; rs: number }[]> = {};
+//         const brandMap: Record<string, { thickness: string; rs: number, id: string }[]> = {};
 //         brands.forEach((item: any) => {
 //             const d = item?.data || {};
 //             const name = (d.Brand ?? d.brand)?.trim();
 //             const thickness = String(d["thickness (mm)"] || d.thickness || d.Thickness)?.trim();
-//             const rs = parseFloat(d.Rs || d.rs || d.rS);
+//             const rs = parseFloat(d.Rs || d.rs || d.rS || d.RS);
+
 //             if (name && thickness && rs) {
 //                 if (!brandMap[name]) brandMap[name] = [];
-//                 brandMap[name].push({ thickness, rs });
+//                 brandMap[name].push({
+//                     thickness, rs,
+
+//                     id: item._id // ✅ Store the MongoDB ID here
+//                 });
 //             }
 //         });
 //         return brandMap;
@@ -103,16 +142,35 @@
 //     const innerRatesByName = useMemo(() => transformBrandData(innerLaminateBrands), [innerLaminateBrands]);
 //     const outerRatesByName = useMemo(() => transformBrandData(outerLaminateBrands), [outerLaminateBrands]);
 
-//     const plywoodOptions = useMemo(() => Object.keys(plywoodRatesByName), [plywoodRatesByName]);
-//     const innerOptions = useMemo(() => Object.keys(innerRatesByName), [innerRatesByName]);
-//     const outerOptions = useMemo(() => Object.keys(outerRatesByName), [outerRatesByName]);
+//     // const plywoodOptions = useMemo(() => Object.keys(plywoodRatesByName), [plywoodRatesByName]);
+//     // const innerOptions = useMemo(() => Object.keys(innerRatesByName), [innerRatesByName]);
+//     // const outerOptions = useMemo(() => Object.keys(outerRatesByName), [outerRatesByName]);
+//     const plywoodOptions = useMemo(() =>
+//         Object.keys(plywoodRatesByName).map(brandName => ({
+//             label: brandName,
+//             value: plywoodRatesByName[brandName][0]?.id || brandName // ✅ Use the ID as the value
+//         })), [plywoodRatesByName]);
+
+
+//     const innerOptions = useMemo(() =>
+//         Object.keys(innerRatesByName).map(brandName => ({
+//             label: brandName,
+//             value: innerRatesByName[brandName][0]?.id || brandName // ✅ Use the ID as the value
+//         })), [innerRatesByName]);
+
+//     const outerOptions = useMemo(() =>
+//         Object.keys(outerRatesByName).map(brandName => ({
+//             label: brandName,
+//             value: outerRatesByName[brandName][0]?.id || brandName // ✅ Use the ID as the value
+//         })), [outerRatesByName]);
+
 
 
 //     // Extract all unique brand names from materialBrands data
-//     const brandRatesByName: Record<string, { thickness: string; rs: number }[]> = useMemo(() => {
+//     const brandRatesByName: Record<string, { thickness: string; rs: number, id: string }[]> = useMemo(() => {
 //         if (!materialBrands) return {};
 
-//         const brandMap: Record<string, { thickness: string; rs: number }[]> = {};
+//         const brandMap: Record<string, { thickness: string; rs: number, id: string }[]> = {};
 
 //         materialBrands.forEach((item: any) => {
 //             const data = item?.data || {};
@@ -122,7 +180,6 @@
 //             if (
 //                 brandRaw &&
 //                 thicknessRaw &&
-//                 // (typeof rsRaw === "number" || (typeof rsRaw === "string" && !isNaN(Number(rsRaw))))
 //                 rsRaw
 //             ) {
 //                 const brand = String(brandRaw).trim();
@@ -134,6 +191,7 @@
 //                 brandMap[brand].push({
 //                     thickness,
 //                     rs,
+//                     id: item._id //
 //                 });
 //             }
 //         });
@@ -142,30 +200,16 @@
 //     }, [materialBrands]);
 
 //     // Get clean unique brand names from this mapping
-//     const brandOptions = useMemo(() => Object.keys(brandRatesByName), [brandRatesByName]);
+//     // const brandOptions = useMemo(() => Object.keys(brandRatesByName), [brandRatesByName]);
+//     const brandOptions = useMemo(() => {
+//         return Object.keys(brandRatesByName).map(brandName => ({
+//             label: brandName,
+//             // We use the ID of the first occurrence of this brand as the value
+//             value: brandRatesByName[brandName][0]?.id || brandName
+//         }));
+//     }, [brandRatesByName]);
 
 
-//     // START OF LAMINATION
-//     // const laminateRatesByBrand: Record<string, { thickness: string; rs: number }[]> = useMemo(() => {
-//     //     if (!laminateBrands) return {};
-//     //     const brandMap: Record<string, { thickness: string; rs: number }[]> = {};
-
-//     //     laminateBrands.forEach((item: any) => {
-//     //         const data = item?.data || {};
-//     //         const brandRaw = data.Brand ?? data.brand;
-//     //         const thicknessRaw = data["thickness (mm)"] || data.thickness || data.Thickness;
-//     //         const rsRaw = data.Rs || data.rs;
-//     //         if (brandRaw && thicknessRaw && rsRaw) {
-//     //             const brand = String(brandRaw).trim();
-//     //             const thickness = String(thicknessRaw).trim();
-//     //             const rs = parseFloat(rsRaw);
-//     //             if (!brandMap[brand]) brandMap[brand] = [];
-//     //             brandMap[brand].push({ thickness, rs });
-//     //         }
-//     //     });
-
-//     //     return brandMap;
-//     // }, [laminateBrands]);
 
 //     // ✅ Brand dropdown options
 //     // const laminateBrandOptions = useMemo(() => Object.keys(laminateRatesByBrand), [laminateRatesByBrand]);
@@ -174,48 +218,97 @@
 //     const [rawCostWithoutProfit, setRawCostWithoutProfit] = useState(0);
 
 //     const handleProductProfitOverride = (index: number, newProfit: number) => {
-//         // setFurnitures(prev => {
-//         //     const updated = [...prev];
-//         //     updated[index] = {
-//         //         ...updated[index],
-//         //         furnitureProfit: newProfit
-//         //     };
-//         //     return updated;
-//         // });
-//         // setTimeout(() => updateGrandTotal(), 0);
-
 
 //         setFurnitures(prev => {
 //             const updated = [...prev];
 //             const targetFurniture = updated[index];
 
-//             // ✅ RESET LOGIC: When this product's profit changes, 
-//             // wipe all individual row margins for this product only.
-//             updated[index] = {
-//                 ...targetFurniture,
-//                 furnitureProfit: newProfit,
-//                 coreMaterials: targetFurniture.coreMaterials.map(r => ({
-//                     ...r,
-//                     profitOnMaterial: 0,
-//                     profitOnLabour: 0
-//                 })),
-//                 fittingsAndAccessories: targetFurniture.fittingsAndAccessories.map(i => ({
-//                     ...i,
-//                     profitOnMaterial: 0
-//                 })),
-//                 nonBrandMaterials: targetFurniture.nonBrandMaterials.map(i => ({
-//                     ...i,
-//                     profitOnMaterial: 0
-//                 }))
-//             };
+
+//             if (targetFurniture.typeOfWork === "non-modular") {
+//                 // ✅ FIX: Recalculate row amounts with the new profit!
+//                 const profitMultiplier = 1 + (newProfit / 100);
+//                 const recalculatedWorks = (targetFurniture.works || []).map(w => {
+//                     // const sqft = Number(w.totalSqft) || 0;
+//                     // const matRate = Number(w.sqftRate) || 0;
+//                     // const labRate = Number(w.labourRate) || 0;
+
+//                     const sqft = Number(w.totalSqft) || 0;
+//                     const matRate = Number(w.sqftRate) || 0;
+//                     const noofLabours = Number(w.noofLabours) || 0;
+//                     const noofDays = Number(w.noofDays) || 0;
+//                     const labRate = Number(w.labourRate) || 0;
+
+//                     // ✅ Separate the costs properly
+//                     const materialCost = sqft * matRate;
+//                     const labourCost = noofLabours * labRate * noofDays;
+
+
+
+//                     return {
+//                         ...w,
+//                         // totalAmount: Math.round(sqft * (matRate + labRate) * profitMultiplier)
+//                         totalAmount: Math.round(((materialCost + labourCost) * profitMultiplier))
+
+//                     };
+//                 });
+
+//                 const newTotal = recalculatedWorks.reduce((s, r) => s + (r.totalAmount || 0), 0);
+
+//                 updated[index] = {
+//                     ...targetFurniture,
+//                     furnitureProfit: newProfit,
+//                     works: recalculatedWorks,
+//                     totals: { ...targetFurniture.totals, furnitureTotal: newTotal }
+//                 };
+//             } else {
+//                 // ✅ RESET LOGIC: When this product's profit changes, 
+//                 // wipe all individual row margins for this product only.
+//                 updated[index] = {
+//                     ...targetFurniture,
+//                     furnitureProfit: newProfit,
+//                     coreMaterials: targetFurniture.coreMaterials.map(r => ({
+//                         ...r,
+//                         profitOnMaterial: 0,
+//                         profitOnLabour: 0
+//                     })),
+//                     fittingsAndAccessories: targetFurniture.fittingsAndAccessories.map(i => ({
+//                         ...i,
+//                         profitOnMaterial: 0
+//                     })),
+//                     nonBrandMaterials: targetFurniture.nonBrandMaterials.map(i => ({
+//                         ...i,
+//                         profitOnMaterial: 0
+//                     }))
+//                 };
+//             }
 //             return updated;
 //         });
 
+//         // // Triggers the internal math of the child ref and updates Grand Total
+//         // ORIGINAL CHANGE
+//         // setTimeout(() => updateGrandTotal(), 0);
+
 //         // Triggers the internal math of the child ref and updates Grand Total
-//         setTimeout(() => updateGrandTotal(), 0);
+//         ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//         // Totals are worked out after React has applied the new rows (see requestTotals).
+//         requestTotals();
+//         ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 //     };
 
 
+//     ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//     // WHY: updateGrandTotal used to run in a setTimeout straight after setFurnitures / setCommonMaterials. The
+//     // setTimeout kept the OLD commonMaterials of that render, so the common rows were always one step behind:
+//     // 30% → 31% → 32% → 31% → 30% gave ₹4,49,828 → ₹4,51,129 → ₹4,54,590 → ₹4,55,447 → ₹4,51,987 instead of
+//     // coming back to the same total. Now a change only asks for the totals, and this effect works them out after
+//     // the new rows are on screen, with the latest furniture forms and common rows. Typed quotes use the same path.
+//     const [totalsRequest, setTotalsRequest] = useState(0);
+//     const requestTotals = () => setTotalsRequest((current) => current + 1);
+//     useEffect(() => {
+//         updateGrandTotal();
+//     }, [totalsRequest, furnitures, commonMaterials]);
+
+//     ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 
 
 //     const updateGrandTotal = () => {
@@ -252,19 +345,6 @@
 //         setRawCostWithoutProfit(calculateCostWithoutProfit()); // 👈 Add this line
 //     };
 
-//     const handleLabourCategory = (selectedId: string | null) => {
-//         const selectedCategory = allLabourCategoryOptions.find((s: any) => s.value === selectedId);
-
-//         if (selectedCategory) {
-//             setSelectedLabourCategory({
-//                 categoryId: selectedCategory.value, // This is the _id
-//                 categoryName: selectedCategory.label // This is the name
-//             });
-//         } else {
-//             setSelectedLabourCategory({ categoryId: "", categoryName: "" });
-//         }
-//     };
-
 
 
 //     const { profitDifference, profitPercentage } = useMemo(() => {
@@ -287,7 +367,39 @@
 //         const SHEET_SQFT = 32;
 //         let totalRawCost = 0;
 
+
+
+
 //         updatedFurnitures.forEach(furniture => {
+
+//             // ✅ REPLACED: Updated Non-Modular raw cost calculation
+//             if (furniture.typeOfWork === "non-modular") {
+//                 const works = furniture.works || [];
+//                 const totalRows = works.length;
+
+//                 // 1. Get Global Labour
+//                 const baseWork = works[0] || {};
+//                 const noofLabours = Number(baseWork.noofLabours) || 0;
+//                 const noofDays = Number(baseWork.noofDays) || 0;
+//                 const labRate = Number(baseWork.labourRate) || 0;
+
+//                 // 2. Divide Labour Cost
+//                 const totalLabourCost = noofLabours * noofDays * labRate;
+//                 const labourPerRow = totalRows > 0 ? totalLabourCost / totalRows : 0;
+
+//                 const rawWorkCost = works.reduce((sum, w) => {
+//                     const sqft = Number(w.totalSqft) || 0;
+//                     const matRate = Number(w.sqftRate) || 0;
+//                     const materialCost = sqft * matRate;
+
+//                     // Math without profit multiplier
+//                     return sum + materialCost + labourPerRow;
+//                 }, 0);
+
+//                 totalRawCost += rawWorkCost;
+//                 return; // 🛑 CRITICAL: Exit loop early so it skips Plywood math
+//             }
+
 //             // A. Brand Rates Mapping
 //             const plyRates = furniture.plywoodBrand ? (brandRatesByName[furniture.plywoodBrand] || []) : [];
 //             const innerRates = furniture.innerLaminateBrand ? (innerRatesByName[furniture.innerLaminateBrand] || []) : [];
@@ -312,7 +424,14 @@
 //                 const outerCost = (row.outerLaminate?.quantity || 0) * (outerRate * SHEET_SQFT);
 
 //                 // Raw Cost = Material + Labour + Fabrication (NO profit multiplier)
-//                 totalRawCost += plyCost + innerCost + outerCost + labourPerRow + fabPerRow;
+//                 // totalRawCost += plyCost + innerCost + outerCost + labourPerRow + fabPerRow;
+
+//                 ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//                 // Rows from the 3D studio: the studio's board amount while its brands are unchanged (see the furniture form).
+//                 const hasStudioMaterialCost = row.studioMaterialCost !== null && row.studioMaterialCost !== undefined;
+//                 const boardCost = hasStudioMaterialCost ? (Number(row.studioMaterialCost) || 0) : plyCost + innerCost + outerCost;
+//                 totalRawCost += boardCost + labourPerRow + fabPerRow;
+//                 ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 //             });
 
 //             // D. Fittings, Glues, NBMs (Base cost only)
@@ -373,8 +492,14 @@
 //             return updated;
 //         });
 
+//         // // 6. Tell the grand total to update since the sum changed
+//         // setTimeout(() => updateGrandTotal(), 0);
+
 //         // 6. Tell the grand total to update since the sum changed
-//         setTimeout(() => updateGrandTotal(), 0);
+//         ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//         // Totals are worked out after React has applied the new rows (see requestTotals).
+//         requestTotals();
+//         ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 //     };
 
 
@@ -383,14 +508,9 @@
 //             <table className="min-w-full text-sm bg-white">
 //                 <thead className="bg-blue-50 text-blue-800 font-bold uppercase text-[11px]">
 //                     <tr>
-//                         {/* <th className="px-6 py-3 border-r border-blue-100">Item Name</th>
-//                         <th className="px-6 py-3 border-r border-blue-100">Description</th>
-//                         <th className="px-6 py-3 border-r border-blue-100">Quantity</th>
-//                         <th className="px-6 py-3 border-r border-blue-100">Cost</th>
-//                         <th className="px-6 py-3 border-r border-blue-100 text-blue-600">Profit % (Edit)</th>
-//                         <th className="px-6 py-3">Total (incl. Global)</th> */}
 //                         <th className="text-center px-6 py-3 text-xs font-medium uppercase tracking-wider">Item Name</th>
 //                         <th className="text-center px-6 py-3 text-xs font-medium uppercase tracking-wider">Description</th>
+//                         <th className="text-center px-6 py-3 text-xs font-medium uppercase tracking-wider">Brand</th>
 //                         <th className="text-center px-6 py-3 text-xs font-medium uppercase tracking-wider">Quantity</th>
 //                         <th className="text-center px-6 py-3 text-xs font-medium uppercase tracking-wider">Cost</th>
 //                         <th className="text-center px-6 py-3 text-xs font-medium uppercase tracking-wider">Profit %</th>
@@ -406,6 +526,9 @@
 //                             </td>
 //                             <td className="p-3 border-r border-gray-100 text-center text-gray-500">
 //                                 {row.description || "—"}
+//                             </td>
+//                             <td className="p-3 border-r border-gray-100 text-center text-gray-500">
+//                                 {row.brandName || "—"}
 //                             </td>
 //                             <td className="p-3 border-r border-gray-100 text-center  text-gray-500">
 //                                 {row.quantity}
@@ -449,6 +572,7 @@
 
 //         // A. Calculate Total Row Count across ALL products AND Common Materials
 //         const furnitureRowsCount = furnitures.reduce((acc, f) => {
+//             if (f.typeOfWork === "non-modular") return acc + (f.works?.length || 0);
 //             return acc + f.coreMaterials.length + f.fittingsAndAccessories.length + f.glues.length + f.nonBrandMaterials.length;
 //         }, 0);
 //         const totalRowsCount = furnitureRowsCount + commonMaterials.length;
@@ -458,6 +582,74 @@
 
 //         // 1. Calculate the new Furnitures Array
 //         const nextFurnitures = furnitures.map((f) => {
+
+//             // ✅ HANDLE NON-MODULAR WORKS
+//             // if (f?.typeOfWork === "non-modular") {
+//             //     const profitMultiplier = 1 + ((globalProfitPercent || 0) / 100);
+//             //     const updatedWorks = (f.works || []).map(w => {
+//             //         const sqft = Number(w.totalSqft) || 0;
+//             //         const matRate = Number(w.sqftRate) || 0;
+//             //         const labRate = Number(w.labourRate) || 0;
+//             //         return {
+//             //             ...w,
+//             //             totalAmount: Math.round(sqft * (matRate + labRate) * profitMultiplier)
+//             //         };
+//             //     });
+
+//             //     const nonModTotal = updatedWorks.reduce((s, r) => s + (r.totalAmount || 0), 0);
+
+//             //     return {
+//             //         ...f,
+//             //         works: updatedWorks,
+//             //         furnitureProfit: globalProfitPercent,
+//             //         totals: { ...f.totals, furnitureTotal: nonModTotal }
+//             //     };
+//             // }
+
+//             // ✅ HANDLE NON-MODULAR WORKS
+//             if (f?.typeOfWork === "non-modular") {
+//                 const works = f.works || [];
+//                 const totalRows = works.length;
+
+//                 // Priority Check: Use Global unless it is undefined/null, then fall back to furnitureProfit
+//                 const effectiveProfitPercent = (globalProfitPercent !== null && globalProfitPercent !== undefined)
+//                     ? globalProfitPercent
+//                     : (f.furnitureProfit || 0);
+
+//                 const profitMultiplier = 1 + (effectiveProfitPercent / 100);
+
+//                 // 1. Pull labour inputs from the FIRST row (works[0])
+//                 const baseWork = works[0] || {};
+//                 const noofLabours = Number(baseWork.noofLabours) || 0;
+//                 const noofDays = Number(baseWork.noofDays) || 0;
+//                 const labRate = Number(baseWork.labourRate) || 0;
+
+//                 // 2. Calculate Total Labour Cost and divide evenly
+//                 const totalLabourCost = noofLabours * noofDays * labRate;
+//                 const labourPerRow = totalRows > 0 ? totalLabourCost / totalRows : 0;
+
+//                 const updatedWorks = works.map(w => {
+//                     const sqft = Number(w.totalSqft) || 0;
+//                     const matRate = Number(w.sqftRate) || 0;
+//                     const materialCost = sqft * matRate;
+
+//                     return {
+//                         ...w,
+//                         // ✅ Use corrected math: (Material + Shared Labour) * Profit + Transport
+//                         totalAmount: Math.round(((materialCost + labourPerRow) * profitMultiplier) + transportPerRow)
+//                     };
+//                 });
+
+//                 const nonModTotal = updatedWorks.reduce((s, r) => s + (r.totalAmount || 0), 0);
+
+//                 return {
+//                     ...f,
+//                     works: updatedWorks,
+//                     furnitureProfit: effectiveProfitPercent,
+//                     totals: { ...f.totals, furnitureTotal: nonModTotal }
+//                 };
+//             }
+
 //             if (f.coreMaterials.length === 0) return f;
 //             // PRIORITY LOGIC: Update product's local state if Global is changed
 
@@ -506,7 +698,13 @@
 
 //         // setGrandTotal(furnitureSum + commonSum);
 
-//         setTimeout(() => updateGrandTotal(), 0);
+//         // setTimeout(() => updateGrandTotal(), 0);
+
+//         ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//         // Totals are worked out after React has applied the new rows (see requestTotals).
+//         requestTotals();
+//         ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
 
 //     }, [globalTransportation, globalProfitPercent, labourCost, commonMaterials.length, commonProfitOverride,]);
 
@@ -514,7 +712,21 @@
 
 //     const handleGenerateQuote = async () => {
 //         try {
-//             if (!organizationId || !quoteId || !quote || !selectedBrand) {
+
+//             // if (!organizationId || !quoteId || !quote || !selectedBrand) {
+//             ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//             // The quote-level (global) plywood brand can be null now: a quote made from the 3D studio keeps the
+//             // plywood and laminate on each furniture. A global brand is still needed when some furniture has
+//             // plywood sheets but no plywood brand of its own (quotes typed by hand), exactly as before.
+//             const needsGlobalBrand = furnitures.some((f) =>
+//                 f.typeOfWork !== "non-modular"
+//                 && !f.plywoodBrandId
+//                 && (f.coreMaterials || []).some((row) => (row.plywoodNos?.quantity || 0) > 0)
+//             );
+//             if (!organizationId || !quoteId || !quote || (needsGlobalBrand && !selectedBrand)) {
+//                 ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+
 //                 toast({
 //                     title: "Missing info",
 //                     description: "Please ensure brand and all details are selected",
@@ -527,7 +739,23 @@
 //             const updatedFurnitures = furnitureRefs.current
 //                 .map(ref => ref.current)
 //                 .filter((ref): ref is FurnitureQuoteRef => ref !== null)
-//                 .map(ref => ref.getUpdatedFurniture());
+//                 // .map(ref => ref.getUpdatedFurniture());
+//                 .map((ref) => {
+//                     const f = ref.getUpdatedFurniture();
+
+//                     // ✅ 2. Scrape the latest text from the DOM for non-modular works
+//                     if (f.typeOfWork === "non-modular") {
+//                         const container = document.querySelector(`[data-furniture-container="${(f as any)._id}"]`);
+//                         if (container) {
+//                             f.engineeringDescription = (container.querySelector('textarea[name="engineeringDescription"]') as HTMLTextAreaElement)?.value || f.engineeringDescription;
+//                             f.included = (container.querySelector('textarea[name="included"]') as HTMLTextAreaElement)?.value || f.included;
+//                             f.excluded = (container.querySelector('textarea[name="excluded"]') as HTMLTextAreaElement)?.value || f.excluded;
+//                             f.materialsAndBrands = (container.querySelector('textarea[name="materialsAndBrands"]') as HTMLTextAreaElement)?.value || f.materialsAndBrands;
+//                         }
+//                     }
+
+//                     return f;
+//                 });
 
 //             // const updatedGrandTotal = updatedFurnitures.reduce(
 //             //     (sum, f) => sum + f.totals.furnitureTotal,
@@ -576,17 +804,19 @@
 //                 data: {
 //                     quoteId, // Required for readable reference
 //                     organizationId,
-//                     projectId: quote.projectId,
+//                     projectId: quote?.projectId?._id,
 //                     brandName: selectedBrand,
+//                     innerLaminateBrand: selectedInnerBrand,
+//                     outerLaminateBrand: selectedOuterBrand,
 //                     // laminateBrand: selectedLaminateBrand, // ✅ Add this line (optional)
-//                     // innerLaminateBrand: selectedInnerBrand,
-//                     // outerLaminateBrand: selectedOuterBrand,
+
+//                     plywoodBrandId: selectedBrandId,
+//                     innerLaminateId: selectedInnerBrandId,
+//                     outerLaminateId: selectedOuterBrandId,
 
 //                     mainQuoteName: quote.mainQuoteName,
 //                     quoteType: quote.quoteType,
 //                     // 🆕 ADD THESE: Match your Controller destructuring
-//                     innerLaminateBrand: selectedInnerBrand,
-//                     outerLaminateBrand: selectedOuterBrand,
 
 //                     commonMaterials: roundedCommonMaterials,
 //                     globalTransportation: globalTransportation,
@@ -612,31 +842,81 @@
 //         }
 //     }
 
+
+//     const isInitialMount = useRef(true);
+
+
 //     useEffect(() => {
-//         if (!quote?.furnitures) return;
+//         // 1. Guard: Ensure data and options are loaded
+//         if (!quote || !brandOptions.length || !innerOptions.length || !outerOptions.length) return;
 
-//         const transformed: FurnitureBlock[] = quote.furnitures.map((f: any) => ({
-//             furnitureName: f.furnitureName,
-//             coreMaterials: f.coreMaterials || [],
-//             fittingsAndAccessories: f.fittingsAndAccessories || [],
-//             glues: f.glues || [],
-//             nonBrandMaterials: f.nonBrandMaterials || [],
-//             totals: {
-//                 core: f.coreMaterialsTotal || 0,
-//                 fittings: f.fittingsAndAccessoriesTotal || 0,
-//                 glues: f.gluesTotal || 0,
-//                 nbms: f.nonBrandMaterialsTotal || 0,
-//                 furnitureTotal: f.furnitureTotal || 0,
-//             },
-//             plywoodBrand: selectedBrand,
-//             // laminateBrand: selectedLaminateBrand,
-//             innerLaminateBrand: selectedInnerBrand,
-//             outerLaminateBrand: selectedOuterBrand
-//         }));
+//         // 2. We only want to run this "Hydration" logic once when the quote loads
+//         if (isInitialMount.current) {
 
-//         setFurnitures(transformed);
-//     }, [quote]);
+//             // Identify Global Brands from DB (Staying null if not saved)
 
+//             ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//             // Found by option value, or by the brand that has this rate id (quotes made from the 3D studio).
+//             const savedPly = brandOptionForId(quote.plywoodBrandId, brandOptions, brandRatesByName);
+//             const savedInner = brandOptionForId(quote.innerLaminateId, innerOptions, innerRatesByName);
+//             const savedOuter = brandOptionForId(quote.outerLaminateId, outerOptions, outerRatesByName);
+//             ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+//             // const savedPly = brandOptions.find(opt => opt.value === quote.plywoodBrandId) || null;
+//             // const savedInner = innerOptions.find(opt => opt.value === quote.innerLaminateId) || null;
+//             // const savedOuter = outerOptions.find(opt => opt.value === quote.outerLaminateId) || null;
+
+//             // Set Global State
+//             setSelectedBrand(savedPly?.label || null);
+//             setSelectedBrandId(savedPly?.value || null);
+//             setSelectedInnerBrand(savedInner?.label || null);
+//             setSelectedInnerBrandId(savedInner?.value || null);
+//             setSelectedOuterBrand(savedOuter?.label || null);
+//             setSelectedOuterBrandId(savedOuter?.value || null);
+
+//             // 3. Transform Furniture
+//             const transformed: FurnitureBlock[] = quote.furnitures.map((f: any) => {
+//                 // Priority: Product ID from DB > Global ID from DB > null
+//                 const fPlyId = f.plywoodBrandId || quote.plywoodBrandId || null;
+//                 const fInnerId = f.innerLaminateBrandId || quote.innerLaminateId || null;
+//                 const fOuterId = f.outerLaminateBrandId || quote.outerLaminateId || null;
+
+//                 return {
+//                     ...f,
+//                     totals: {
+//                         core: f.coreMaterialsTotal || 0,
+//                         fittings: f.fittingsAndAccessoriesTotal || 0,
+//                         glues: f.gluesTotal || 0,
+//                         nbms: f.nonBrandMaterialsTotal || 0,
+//                         furnitureTotal: f.furnitureTotal || 0,
+//                     },
+//                     plywoodBrandId: fPlyId,
+//                     innerLaminateBrandId: fInnerId,
+//                     outerLaminateBrandId: fOuterId,
+//                     // Lookup labels directly from the brandOptions using the resolved IDs
+//                     // plywoodBrand: brandOptions.find(o => o.value === fPlyId)?.label || null,
+//                     // innerLaminateBrand: innerOptions.find(o => o.value === fInnerId)?.label || null,
+//                     // outerLaminateBrand: outerOptions.find(o => o.value === fOuterId)?.label || null
+
+//                     ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//                     plywoodBrand: brandOptionForId(fPlyId, brandOptions, brandRatesByName)?.label || null,
+//                     innerLaminateBrand: brandOptionForId(fInnerId, innerOptions, innerRatesByName)?.label || null,
+//                     outerLaminateBrand: brandOptionForId(fOuterId, outerOptions, outerRatesByName)?.label || null
+//                     ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+//                 };
+//             });
+
+//             setFurnitures(transformed);
+
+//             // Sync financial globals
+//             setGlobalTransportation(quote.globalTransportation || 0);
+//             setGlobalProfitPercent(quote.globalProfitPercent || 0);
+//             setCommonProfitOverride(quote.commonProfitOverride || 0);
+
+//             isInitialMount.current = false; // ✅ Lock the mount so it doesn't overwrite again
+//         }
+//         // Remove selectedBrandId, etc. from dependencies so they don't trigger re-mapping
+//     }, [quote, brandOptions, innerOptions, outerOptions]);
 
 //     if (furnitureRefs.current.length !== furnitures.length) {
 //         furnitureRefs.current = furnitures.map(
@@ -651,43 +931,16 @@
 //     }, [furnitures]);
 
 
-//     useEffect(() => {
-//         if (!selectedBrand && brandOptions?.length > 0) {
-//             setSelectedBrand(brandOptions[0]);
-//         }
-//     }, [brandOptions]);
 
-
-
-//     // nnn
-//     useEffect(() => {
-//         if (selectedLabourCategory.categoryId === "" && allLabourCategoryOptions?.length > 0) {
-//             setSelectedLabourCategory({
-//                 categoryId: allLabourCategoryOptions[0]?.value,
-//                 categoryName: allLabourCategoryOptions[0]?.label
-//             });
-//         }
-//     }, [allLabourCategoryOptions]);
-
-
-
-//     // // START OF LAMINATE
 //     // useEffect(() => {
-//     //     if (!selectedLaminateBrand && laminateBrandOptions?.length > 0) {
-//     //         setSelectedLaminateBrand(laminateBrandOptions[0]);
+//     //     if (selectedLabourCategory.categoryId === "" && allLabourCategoryOptions?.length > 0) {
+//     //         setSelectedLabourCategory({
+//     //             categoryId: allLabourCategoryOptions[0]?.value,
+//     //             categoryName: allLabourCategoryOptions[0]?.label
+//     //         });
 //     //     }
-//     // }, [laminateBrandOptions]);
+//     // }, [allLabourCategoryOptions]);
 
-
-
-//     //     // Before rendering children, ensure refs are created for each furniture
-//     // if (furnitureRefs?.current?.length !== furnitures.length) {
-//     //   furnitureRefs.current = furnitures.map(
-//     //     (_, i) => furnitureRefs.current[i] ?? createRef<FurnitureQuoteRef>()
-//     //   );
-//     // }
-
-//     // END OF LAMINATE 
 
 //     return (
 //         <div className="p-2 max-h-full overflow-y-auto">
@@ -711,83 +964,68 @@
 //                         </div>
 //                     </div>
 
-//                     {/* Right - Generate Button */}
-//                     {(canCreate || canEdit) && <Button onClick={handleGenerateQuote} disabled={quotePending} className="flex-shrink-0">
-//                         {quotePending ? "Generating..." : "Generate Quote for Client"}
+
+//                     {/* <div className="flex gap-2 items-center"> */}
+
+
+
+
+//                     {(canCreate || canEdit) && <Button onClick={handleGenerateQuote} isLoading={quotePending} className="flex-shrink-0">
+//                         Generate Quote for Client
 //                     </Button>}
+
+
 //                 </div>
 
-//                 {/* Bottom Row - Brand Selection */}
-//                 {/* <div className="flex items-center gap-4">
-
-
-//                     <div className="flex-1">
-//                         <label className="text-xs font-medium text-gray-700 whitespace-nowrap">Laminate Brand:</label>
-//                         <SearchSelect
-//                             options={laminateBrandOptions}
-//                             placeholder="Select Laminate Brand"
-//                             searchPlaceholder="Search brands..."
-//                             onSelect={setSelectedLaminateBrand}
-//                             selectedValue={selectedLaminateBrand || ""}
-//                             className="flex-1"
-//                         />
-//                     </div>
-//                 </div> */}
 
 
 //                 {/* Bottom Row - Three Way Brand Selection */}
 //                 <div className="flex flex-wrap items-center gap-4 bg-gray-50 p-3 rounded-xl border border-gray-200">
+
+//                     {/* 1. Plywood Brand */}
 //                     <div className="flex-1 min-w-[200px]">
 //                         <label className="text-[10px] font-bold text-gray-500 uppercase">Plywood Brand</label>
-//                         <SearchSelect
-//                             options={brandOptions}
+//                         <SearchSelectNew
+//                             options={brandOptions} // Now accepts the [{label, value}] array correctly
 //                             placeholder="Select Plywood"
-//                             onSelect={setSelectedBrand}
-//                             selectedValue={selectedBrand || ""}
+//                             value={selectedBrandId || ""}
+//                             onValueChange={(val) => {
+//                                 const selectedObj = brandOptions.find(opt => opt.value === val);
+//                                 setSelectedBrand(selectedObj?.label || val); // Name for PDF
+//                                 setSelectedBrandId(selectedObj?.value || null); // ID for DB
+//                             }}
 //                         />
 //                     </div>
 
+//                     {/* 2. Inner Laminate */}
 //                     <div className="flex-1 min-w-[200px]">
 //                         <label className="text-[10px] font-bold text-blue-600 uppercase">Inner Laminate</label>
-//                         <SearchSelect
+//                         <SearchSelectNew
 //                             options={innerOptions}
 //                             placeholder="Select Inner Brand"
-//                             onSelect={setSelectedInnerBrand} // ✅ Used here
-//                             selectedValue={selectedInnerBrand || ""}
+//                             value={selectedInnerBrandId || ""}
+//                             onValueChange={(val) => {
+//                                 const selectedObj = innerOptions.find(opt => opt.value === val);
+//                                 setSelectedInnerBrand(selectedObj?.label || val);
+//                                 setSelectedInnerBrandId(selectedObj?.value || null);
+//                             }}
 //                         />
 //                     </div>
 
+//                     {/* 3. Outer Laminate */}
 //                     <div className="flex-1 min-w-[200px]">
 //                         <label className="text-[10px] font-bold text-orange-600 uppercase">Outer Laminate</label>
-//                         <SearchSelect
+//                         <SearchSelectNew
 //                             options={outerOptions}
 //                             placeholder="Select Outer Brand"
-//                             onSelect={setSelectedOuterBrand} // ✅ Used here
-//                             selectedValue={selectedOuterBrand || ""}
+//                             value={selectedOuterBrandId || ""}
+//                             onValueChange={(val) => {
+//                                 const selectedObj = outerOptions.find(opt => opt.value === val);
+//                                 setSelectedOuterBrand(selectedObj?.label || val);
+//                                 setSelectedOuterBrandId(selectedObj?.value || null);
+//                             }}
 //                         />
 //                     </div>
-
-
-
-//                     <div className="flex-1">
-//                         <label className="text-xs font-medium text-gray-700 whitespace-nowrap">
-//                             Select Salary Category
-//                         </label>
-//                         <SearchSelectNew
-//                             options={allLabourCategoryOptions}
-//                             placeholder="Choose Labour Category"
-//                             searchPlaceholder="Search by name..."
-//                             value={selectedLabourCategory.categoryId}
-//                             onValueChange={handleLabourCategory}
-//                             // disabled={isReadOnly}
-//                             searchBy="name"
-//                             displayFormat="detailed"
-//                             className="flex-1"
-//                         />
-//                     </div>
-
-
-
 //                 </div>
 
 
@@ -856,6 +1094,8 @@
 //                                 innerLaminateRatesByBrand={innerRatesByName}
 //                                 outerLaminateRatesByBrand={outerRatesByName}
 
+
+
 //                                 selectedBrand={selectedBrand}
 //                                 selectedInnerBrand={selectedInnerBrand}
 //                                 selectedOuterBrand={selectedOuterBrand}
@@ -868,7 +1108,11 @@
 //                                 globalTransportation={globalTransportation}
 //                                 globalProfitPercent={globalProfitPercent}
 
-//                                 onFurnitureChange={updateGrandTotal}
+//                                 // onFurnitureChange={updateGrandTotal}
+//                                 ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+//                                 onFurnitureChange={requestTotals}
+//                                 ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
 
 //                                 onProfitOverride={(val: number) => handleProductProfitOverride(index, val)} // 🆕 New Prop
 //                             />
@@ -968,7 +1212,9 @@
 //                                             className="w-16 text-right font-black focus:outline-none text-green-700 bg-green-50 rounded px-2 py-1 border border-green-100"
 //                                             value={globalProfitPercent}
 //                                             onChange={(e) => {
-//                                                 const val = parseFloat(e.target.value) || 0;
+//                                                 // const val = parseFloat(e.target.value) || 0;
+//                                                 const val = Math.max(0, parseFloat(e.target.value) || 0);
+
 //                                                 setGlobalProfitPercent(val);
 //                                                 setCommonProfitOverride(val);
 
@@ -1023,22 +1269,25 @@
 
 
 
+//  md sir version chagnes 
 
 
-//  new wit lst save opiton enbabled 
 
 
 import React, { createRef, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useGenerateQuotePdf, useGetMaterialBrands, useGetMaterialQuoteSingleEntry } from "../../../apiList/Quote Api/QuoteVariant Api/quoteVariantApi";
-import { type FurnitureBlock, type SimpleItemRow } from "../Quote Generate Pages/QuoteGenerate Main/FurnitureForm";
-import FurnitureQuoteVariantForm, { getRateForThickness, type FurnitureQuoteRef } from "./FurnitureQuoteVariantForm";
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+import { studioBoardAmountOf, type FurnitureBlock, type SimpleItemRow } from "../Quote Generate Pages/QuoteGenerate Main/FurnitureForm";
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+import FurnitureQuoteVariantForm, { brandOptionForId, getRateForThickness, type FurnitureQuoteRef } from "./FurnitureQuoteVariantForm";
+// import FurnitureQuoteVariantForm, { getRateForThickness, type FurnitureQuoteRef } from "./FurnitureQuoteVariantForm";
 import MaterialOverviewLoading from "../../Stage Pages/MaterialSelectionRoom/MaterailSelectionLoadings/MaterialOverviewLoading";
 import { toast } from "../../../utils/toast";
 import { Button } from "../../../components/ui/Button";
 // import { downloadImage } from "../../../utils/downloadFile";
 import { Card } from "../../../components/ui/Card";
-import {  useGetSingleLabourCostByCategoryName } from "../../../apiList/Quote Api/RateConfig Api/labourRateconfigApi";
+import { useGetSingleLabourCostByCategoryName } from "../../../apiList/Quote Api/RateConfig Api/labourRateconfigApi";
 import { useAuthCheck } from "../../../Hooks/useAuthCheck";
 // import { Label } from "../../../components/ui/Label";
 import SearchSelectNew from "../../../components/ui/SearchSelectNew";
@@ -1116,6 +1365,7 @@ const QuoteGenerateVariantSub = () => {
     const [commonMaterials, setCommonMaterials] = useState<SimpleItemRow[]>([]);
 
     const [commonProfitOverride, setCommonProfitOverride] = useState<number>(0);
+    const [gstPercent, setGstPercent] = useState<number>(0);
 
 
 
@@ -1128,6 +1378,8 @@ const QuoteGenerateVariantSub = () => {
             setGlobalTransportation(quote.globalTransportation || 0);
             setGlobalProfitPercent(quote.globalProfitPercent || 0);
             setCommonProfitOverride(quote.commonProfitOverride || 0);
+            setGstPercent(quote.gstPercent || 0);
+
 
             // Initialize Common Materials List
             if (quote.commonMaterials) {
@@ -1257,12 +1509,12 @@ const QuoteGenerateVariantSub = () => {
                     // const matRate = Number(w.sqftRate) || 0;
                     // const labRate = Number(w.labourRate) || 0;
 
-                       const sqft = Number(w.totalSqft) || 0;
+                    const sqft = Number(w.totalSqft) || 0;
                     const matRate = Number(w.sqftRate) || 0;
                     const noofLabours = Number(w.noofLabours) || 0;
                     const noofDays = Number(w.noofDays) || 0;
                     const labRate = Number(w.labourRate) || 0;
-                    
+
                     // ✅ Separate the costs properly
                     const materialCost = sqft * matRate;
                     const labourCost = noofLabours * labRate * noofDays;
@@ -1294,7 +1546,10 @@ const QuoteGenerateVariantSub = () => {
                     coreMaterials: targetFurniture.coreMaterials.map(r => ({
                         ...r,
                         profitOnMaterial: 0,
-                        profitOnLabour: 0
+                        ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+                        // Rows from the 3D studio keep profitOnLabour: there it is not a profit but the studio's labour adjustment (hub %).
+                        profitOnLabour: r.studioMaterialCost != null ? r.profitOnLabour : 0
+                        ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
                     })),
                     fittingsAndAccessories: targetFurniture.fittingsAndAccessories.map(i => ({
                         ...i,
@@ -1310,10 +1565,23 @@ const QuoteGenerateVariantSub = () => {
         });
 
         // Triggers the internal math of the child ref and updates Grand Total
-        setTimeout(() => updateGrandTotal(), 0);
+        // Totals are worked out after React has applied the new rows (see requestTotals).
+        requestTotals();
     };
 
 
+
+
+    // WHY: updateGrandTotal used to run in a setTimeout straight after setFurnitures / setCommonMaterials. The
+    // setTimeout kept the OLD commonMaterials of that render, so the common rows were always one step behind:
+    // 30% → 31% → 32% → 31% → 30% gave ₹4,49,828 → ₹4,51,129 → ₹4,54,590 → ₹4,55,447 → ₹4,51,987 instead of
+    // coming back to the same total. Now a change only asks for the totals, and this effect works them out after
+    // the new rows are on screen, with the latest furniture forms and common rows. Typed quotes use the same path.
+    const [totalsRequest, setTotalsRequest] = useState(0);
+    const requestTotals = () => setTotalsRequest((current) => current + 1);
+    useEffect(() => {
+        updateGrandTotal();
+    }, [totalsRequest, furnitures, commonMaterials]);
 
 
     const updateGrandTotal = () => {
@@ -1363,6 +1631,10 @@ const QuoteGenerateVariantSub = () => {
     }, [grandTotal, rawCostWithoutProfit]);
 
 
+    // GST applies on top of grandTotal (the profit-inclusive, pre-GST amount)
+    const gstAmount = useMemo(() => Math.round((grandTotal * (gstPercent || 0)) / 100), [grandTotal, gstPercent]);
+    const finalTotalWithGst = useMemo(() => grandTotal + gstAmount, [grandTotal, gstAmount]);
+
     const calculateCostWithoutProfit = () => {
         const updatedFurnitures = furnitureRefs.current
             .map(ref => ref.current)
@@ -1373,21 +1645,21 @@ const QuoteGenerateVariantSub = () => {
         let totalRawCost = 0;
 
 
-        
+
 
         updatedFurnitures.forEach(furniture => {
 
-           // ✅ REPLACED: Updated Non-Modular raw cost calculation
+            // ✅ REPLACED: Updated Non-Modular raw cost calculation
             if (furniture.typeOfWork === "non-modular") {
                 const works = furniture.works || [];
                 const totalRows = works.length;
-                
+
                 // 1. Get Global Labour
                 const baseWork = works[0] || {};
                 const noofLabours = Number(baseWork.noofLabours) || 0;
                 const noofDays = Number(baseWork.noofDays) || 0;
                 const labRate = Number(baseWork.labourRate) || 0;
-                
+
                 // 2. Divide Labour Cost
                 const totalLabourCost = noofLabours * noofDays * labRate;
                 const labourPerRow = totalRows > 0 ? totalLabourCost / totalRows : 0;
@@ -1396,9 +1668,9 @@ const QuoteGenerateVariantSub = () => {
                     const sqft = Number(w.totalSqft) || 0;
                     const matRate = Number(w.sqftRate) || 0;
                     const materialCost = sqft * matRate;
-                    
+
                     // Math without profit multiplier
-                    return sum + materialCost + labourPerRow; 
+                    return sum + materialCost + labourPerRow;
                 }, 0);
 
                 totalRawCost += rawWorkCost;
@@ -1429,7 +1701,12 @@ const QuoteGenerateVariantSub = () => {
                 const outerCost = (row.outerLaminate?.quantity || 0) * (outerRate * SHEET_SQFT);
 
                 // Raw Cost = Material + Labour + Fabrication (NO profit multiplier)
-                totalRawCost += plyCost + innerCost + outerCost + labourPerRow + fabPerRow;
+                // totalRawCost += plyCost + innerCost + outerCost + labourPerRow + fabPerRow;
+
+                // Rows from the 3D studio: the studio's board amount while its brands are unchanged (see the furniture form).
+                const hasStudioMaterialCost = row.studioMaterialCost !== null && row.studioMaterialCost !== undefined;
+                const boardCost = hasStudioMaterialCost ? (Number(row.studioMaterialCost) || 0) : plyCost + innerCost + outerCost;
+                totalRawCost += boardCost + labourPerRow + fabPerRow;
             });
 
             // D. Fittings, Glues, NBMs (Base cost only)
@@ -1491,7 +1768,8 @@ const QuoteGenerateVariantSub = () => {
         });
 
         // 6. Tell the grand total to update since the sum changed
-        setTimeout(() => updateGrandTotal(), 0);
+        // Totals are worked out after React has applied the new rows (see requestTotals).
+        requestTotals();
     };
 
 
@@ -1575,28 +1853,6 @@ const QuoteGenerateVariantSub = () => {
         // 1. Calculate the new Furnitures Array
         const nextFurnitures = furnitures.map((f) => {
 
-            // ✅ HANDLE NON-MODULAR WORKS
-            // if (f?.typeOfWork === "non-modular") {
-            //     const profitMultiplier = 1 + ((globalProfitPercent || 0) / 100);
-            //     const updatedWorks = (f.works || []).map(w => {
-            //         const sqft = Number(w.totalSqft) || 0;
-            //         const matRate = Number(w.sqftRate) || 0;
-            //         const labRate = Number(w.labourRate) || 0;
-            //         return {
-            //             ...w,
-            //             totalAmount: Math.round(sqft * (matRate + labRate) * profitMultiplier)
-            //         };
-            //     });
-
-            //     const nonModTotal = updatedWorks.reduce((s, r) => s + (r.totalAmount || 0), 0);
-
-            //     return {
-            //         ...f,
-            //         works: updatedWorks,
-            //         furnitureProfit: globalProfitPercent,
-            //         totals: { ...f.totals, furnitureTotal: nonModTotal }
-            //     };
-            // }
 
             // ✅ HANDLE NON-MODULAR WORKS
             if (f?.typeOfWork === "non-modular") {
@@ -1615,7 +1871,7 @@ const QuoteGenerateVariantSub = () => {
                 const noofLabours = Number(baseWork.noofLabours) || 0;
                 const noofDays = Number(baseWork.noofDays) || 0;
                 const labRate = Number(baseWork.labourRate) || 0;
-                
+
                 // 2. Calculate Total Labour Cost and divide evenly
                 const totalLabourCost = noofLabours * noofDays * labRate;
                 const labourPerRow = totalRows > 0 ? totalLabourCost / totalRows : 0;
@@ -1690,7 +1946,8 @@ const QuoteGenerateVariantSub = () => {
 
         // setGrandTotal(furnitureSum + commonSum);
 
-        setTimeout(() => updateGrandTotal(), 0);
+        // Totals are worked out after React has applied the new rows (see requestTotals).
+        requestTotals();
 
     }, [globalTransportation, globalProfitPercent, labourCost, commonMaterials.length, commonProfitOverride,]);
 
@@ -1698,7 +1955,19 @@ const QuoteGenerateVariantSub = () => {
 
     const handleGenerateQuote = async () => {
         try {
-            if (!organizationId || !quoteId || !quote || !selectedBrand) {
+
+            // if (!organizationId || !quoteId || !quote || !selectedBrand) {
+            // The quote-level (global) plywood brand can be null now: a quote made from the 3D studio keeps the
+            // plywood and laminate on each furniture. A global brand is still needed when some furniture has
+            // plywood sheets but no plywood brand of its own (quotes typed by hand), exactly as before.
+            const needsGlobalBrand = furnitures.some((f) =>
+                f.typeOfWork !== "non-modular"
+                && !f.plywoodBrandId
+                && (f.coreMaterials || []).some((row) => (row.plywoodNos?.quantity || 0) > 0)
+            );
+            if (!organizationId || !quoteId || !quote || (needsGlobalBrand && !selectedBrand)) {
+
+
                 toast({
                     title: "Missing info",
                     description: "Please ensure brand and all details are selected",
@@ -1797,6 +2066,7 @@ const QuoteGenerateVariantSub = () => {
 
                     furnitures: updatedFurnitures,
                     grandTotal: updatedGrandTotal,
+                    gstPercent: gstPercent,
                     // grandTotal: calculatedVariantGrandTotal,
                     notes: "Generated with brand variant",
                 }
@@ -1826,9 +2096,15 @@ const QuoteGenerateVariantSub = () => {
         if (isInitialMount.current) {
 
             // Identify Global Brands from DB (Staying null if not saved)
-            const savedPly = brandOptions.find(opt => opt.value === quote.plywoodBrandId) || null;
-            const savedInner = innerOptions.find(opt => opt.value === quote.innerLaminateId) || null;
-            const savedOuter = outerOptions.find(opt => opt.value === quote.outerLaminateId) || null;
+
+            // Found by option value, or by the brand that has this rate id (quotes made from the 3D studio).
+            const savedPly = brandOptionForId(quote.plywoodBrandId, brandOptions, brandRatesByName);
+            const savedInner = brandOptionForId(quote.innerLaminateId, innerOptions, innerRatesByName);
+            const savedOuter = brandOptionForId(quote.outerLaminateId, outerOptions, outerRatesByName);
+
+            // const savedPly = brandOptions.find(opt => opt.value === quote.plywoodBrandId) || null;
+            // const savedInner = innerOptions.find(opt => opt.value === quote.innerLaminateId) || null;
+            // const savedOuter = outerOptions.find(opt => opt.value === quote.outerLaminateId) || null;
 
             // Set Global State
             setSelectedBrand(savedPly?.label || null);
@@ -1847,6 +2123,10 @@ const QuoteGenerateVariantSub = () => {
 
                 return {
                     ...f,
+                    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+                    // Quotes from the 3D studio: the studio board amount of each core row, read from its remarks.
+                    coreMaterials: (f.coreMaterials || []).map((cm: any) => ({ ...cm, studioMaterialCost: studioBoardAmountOf(cm, Boolean(quote.fromInternalQuote)) })),
+                    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
                     totals: {
                         core: f.coreMaterialsTotal || 0,
                         fittings: f.fittingsAndAccessoriesTotal || 0,
@@ -1858,9 +2138,13 @@ const QuoteGenerateVariantSub = () => {
                     innerLaminateBrandId: fInnerId,
                     outerLaminateBrandId: fOuterId,
                     // Lookup labels directly from the brandOptions using the resolved IDs
-                    plywoodBrand: brandOptions.find(o => o.value === fPlyId)?.label || null,
-                    innerLaminateBrand: innerOptions.find(o => o.value === fInnerId)?.label || null,
-                    outerLaminateBrand: outerOptions.find(o => o.value === fOuterId)?.label || null
+                    // plywoodBrand: brandOptions.find(o => o.value === fPlyId)?.label || null,
+                    // innerLaminateBrand: innerOptions.find(o => o.value === fInnerId)?.label || null,
+                    // outerLaminateBrand: outerOptions.find(o => o.value === fOuterId)?.label || null
+
+                    plywoodBrand: brandOptionForId(fPlyId, brandOptions, brandRatesByName)?.label || null,
+                    innerLaminateBrand: brandOptionForId(fInnerId, innerOptions, innerRatesByName)?.label || null,
+                    outerLaminateBrand: brandOptionForId(fOuterId, outerOptions, outerRatesByName)?.label || null
                 };
             });
 
@@ -1870,6 +2154,7 @@ const QuoteGenerateVariantSub = () => {
             setGlobalTransportation(quote.globalTransportation || 0);
             setGlobalProfitPercent(quote.globalProfitPercent || 0);
             setCommonProfitOverride(quote.commonProfitOverride || 0);
+            setGstPercent(quote.gstPercent || 0);
 
             isInitialMount.current = false; // ✅ Lock the mount so it doesn't overwrite again
         }
@@ -2066,7 +2351,7 @@ const QuoteGenerateVariantSub = () => {
                                 globalTransportation={globalTransportation}
                                 globalProfitPercent={globalProfitPercent}
 
-                                onFurnitureChange={updateGrandTotal}
+                                onFurnitureChange={requestTotals}
 
                                 onProfitOverride={(val: number) => handleProductProfitOverride(index, val)} // 🆕 New Prop
                             />
@@ -2167,7 +2452,7 @@ const QuoteGenerateVariantSub = () => {
                                             value={globalProfitPercent}
                                             onChange={(e) => {
                                                 // const val = parseFloat(e.target.value) || 0;
-                                                    const val = Math.max(0, parseFloat(e.target.value) || 0);
+                                                const val = Math.max(0, parseFloat(e.target.value) || 0);
 
                                                 setGlobalProfitPercent(val);
                                                 setCommonProfitOverride(val);
@@ -2176,7 +2461,10 @@ const QuoteGenerateVariantSub = () => {
                                                 setFurnitures(prev => prev.map(f => ({
                                                     ...f,
                                                     furnitureProfit: val, // Sync product level
-                                                    coreMaterials: f.coreMaterials.map(r => ({ ...r, profitOnMaterial: 0, profitOnLabour: 0 })),
+                                                    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+                                                    // Rows from the 3D studio keep profitOnLabour: there it is not a profit but the studio's labour adjustment (hub %).
+                                                    coreMaterials: f.coreMaterials.map(r => ({ ...r, profitOnMaterial: 0, profitOnLabour: r.studioMaterialCost != null ? r.profitOnLabour : 0 })),
+                                                    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
                                                     fittingsAndAccessories: f.fittingsAndAccessories.map(i => ({ ...i, profitOnMaterial: 0 })),
                                                     glues: f.glues.map(i => ({ ...i, profitOnMaterial: 0 })),
                                                     nonBrandMaterials: f.nonBrandMaterials.map(i => ({ ...i, profitOnMaterial: 0 }))
@@ -2200,7 +2488,7 @@ const QuoteGenerateVariantSub = () => {
 
 
 
-                        <section className="mt-10 text-right">
+                        {/* <section className="mt-10 text-right">
                             <div className="inline-block bg-green-50 border border-green-200 rounded-md px-6 py-4">
                                 <p className="text-md font-medium text-gray-700 mb-1">
                                     Total Estimate
@@ -2210,7 +2498,41 @@ const QuoteGenerateVariantSub = () => {
                                     ₹{grandTotal.toLocaleString("en-IN")}
                                 </p>
                             </div>
+                        </section> */}
+
+                        <section className="mt-10 text-right">
+                            <div className="inline-block bg-green-50 border border-green-200 rounded-md px-6 py-4 space-y-2 min-w-[280px]">
+                                <div className="flex items-center justify-between gap-6">
+                                    <p className="text-sm text-gray-600">Amount (before GST)</p>
+                                    <p className="text-sm font-semibold text-gray-800">₹{grandTotal.toLocaleString("en-IN")}</p>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-6">
+                                    <label className="text-sm text-gray-600 flex items-center gap-1">
+                                        GST
+                                        <input
+                                            type="number"
+                                            className="w-14 text-center border border-green-300 rounded py-0.5 font-semibold outline-none focus:ring-1 focus:ring-green-400"
+                                            value={gstPercent}
+                                            onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
+                                            onChange={(e) => setGstPercent(Math.max(0, parseFloat(e.target.value) || 0))}
+                                        />
+                                        %
+                                    </label>
+                                    <p className="text-sm font-semibold text-gray-800">₹{gstAmount.toLocaleString("en-IN")}</p>
+                                </div>
+
+                                <div className="border-t border-green-200 pt-2">
+                                    <p className="text-md font-medium text-gray-700 mb-1">
+                                        Total Estimate (with GST)
+                                    </p>
+                                    <p className="text-2xl font-bold text-green-700">
+                                        ₹{finalTotalWithGst.toLocaleString("en-IN")}
+                                    </p>
+                                </div>
+                            </div>
                         </section>
+
 
                     </div>
                 </>

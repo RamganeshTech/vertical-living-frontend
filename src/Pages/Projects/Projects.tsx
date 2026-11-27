@@ -204,10 +204,13 @@ export const PERMISSION_MAPPING: Record<string, string | string[]> = {
     "expense", "billtemplate", "purchaseorder",
     "vendorpayment", "salesorder", "retailinvoice",],
 
-    LIBRARYDESIGN: "librarydesign",
+  LIBRARYDESIGN: "librarydesign",
   STUDIO: "studio",
   STUDIOVARIANT: "studio",
   CLIENTVARIANT: "studio",
+  LABOURENGINE: "labourengine",
+  HUB: "hub",
+
   CUTLIST: "cutlist",
   PINCODE: "pincode",
   PINCODEMAPPING: "pincodemappingmain",
@@ -276,6 +279,7 @@ export const getProjectPaths = (organizationId: string | undefined): Record<stri
     STUDIO: `/organizations/${organizationId}/projects/studio`,
     STUDIOVARIANT: `/organizations/${organizationId}/projects/studio/variant`,
     CLIENTVARIANT: `/organizations/${organizationId}/projects/studio/client`,
+    LABOURENGINE: `/organizations/${organizationId}/projects/labour-engine`,
     PINCODE: `/organizations/${organizationId}/projects/pincodemain`,
     PINCODEPROJECTSASSIGNMENT: `/organizations/${organizationId}/projects/pincodeprojectmain`,
     EXECUTIONPARTNER: `/organizations/${organizationId}/projects/executionpartnermain`,
@@ -284,7 +288,7 @@ export const getProjectPaths = (organizationId: string | undefined): Record<stri
     INSTAGRAMLEAD: `/organizations/${organizationId}/projects/instagram-leads`,
     METALEAD: `/organizations/${organizationId}/projects/meta-leads`,
     METAADSETTING: `/organizations/${organizationId}/projects/meta-ad-account`,
-
+    HUB: `/organizations/${organizationId}/projects/hubs`,
     WHATSAPPLEAD: `/organizations/${organizationId}/projects/whatsapp-leads`,
     VERTICALLIVINGCONFIG: `/organizations/${organizationId}/projects/vertical-living-configuration`,
     RATECONIGPRESALES: `/organizations/${organizationId}/projects/rateconfigpresales`,
@@ -487,7 +491,7 @@ const Projects: React.FC<ProjectType> = ({ projectId, setProjectId }) => {
     {
       id: "STUDIO_MODULE",
       label: "Studio",
-      keys: ["STUDIO" ,"STUDIOVARIANT", "CLIENTVARIANT"]
+      keys: ["STUDIO", "STUDIOVARIANT", "CLIENTVARIANT", "LABOURENGINE", "HUB"]
     },
   ];
 

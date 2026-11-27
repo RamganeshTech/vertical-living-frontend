@@ -63,6 +63,7 @@ export const TARGET_LUX_BY_ROOM_KIND: Record<RoomKind, number> = {
   bathroom: 150,
   balcony: 75,
   other: 150,
+  lift: 150,
 };
 
 /** Default colour per room type: warm where people relax, natural where they work. */
@@ -78,6 +79,7 @@ export const DEFAULT_COLOUR_TEMPERATURE_BY_ROOM_KIND: Record<RoomKind, ColourTem
   utility: 4000,
   bathroom: 4000,
   balcony: 2700,
+  lift: 2700,
   other: 4000,
 };
 

@@ -141,7 +141,7 @@ export const StudioVariantMainPage = () => {
                 </tr>
               )}
 
-              {studios.map((studio, idx ) => (
+              {studios.map((studio, idx) => (
                 <tr key={studio._id} onClick={() => openStudio(studio._id)} className="cursor-pointer hover:bg-brand-surface-hover">
                   <td className="px-4 py-3 font-mono text-xs font-bold text-text-main">{idx + 1}</td>
                   <td className="px-4 py-3 font-mono text-xs font-bold text-text-main">{studio.quoteNo}</td>
@@ -161,10 +161,25 @@ export const StudioVariantMainPage = () => {
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-ash-light px-4 py-3 text-sm text-text-muted">
             <span>Showing {firstRowNumber}–{lastRowNumber} of {totalCount}</span>
             <div className="flex items-center gap-2">
-              <button type="button" disabled={filters.page === 1 || studioListQuery.isFetching} onClick={() => setFilters((currentFilters) => ({ ...currentFilters, page: currentFilters.page - 1 }))} className="inline-flex items-center gap-1 rounded-lg border border-ash-light px-3 py-1.5 font-semibold text-text-main hover:bg-ash-lighter disabled:opacity-40">
+              {/* <button type="button" disabled={filters.page === 1 || studioListQuery.isFetching} onClick={() => setFilters((currentFilters) => ({ ...currentFilters, page: currentFilters.page - 1 }))} className="inline-flex items-center gap-1 rounded-lg border border-ash-light px-3 py-1.5 font-semibold text-text-main hover:bg-ash-lighter disabled:opacity-40">
                 <ChevronLeft size={16} aria-hidden="true" /> Previous
               </button>
               <button type="button" disabled={lastRowNumber >= totalCount || studioListQuery.isFetching} onClick={() => setFilters((currentFilters) => ({ ...currentFilters, page: currentFilters.page + 1 }))} className="inline-flex items-center gap-1 rounded-lg border border-ash-light px-3 py-1.5 font-semibold text-text-main hover:bg-ash-lighter disabled:opacity-40">
+                Next <ChevronRight size={16} aria-hidden="true" />
+              </button> */}
+
+              <button type="button" disabled={filters.page === 1 || studioListQuery.isFetching}
+                //////////////////CHANGES STARTED //////////////////////////
+                title={(filters.page === 1 || studioListQuery.isFetching) ? filters.page === 1 ? "You are on the first page" : "Loading…" : undefined}
+                /////////////////////////CHGNES ENDED/////////////////////////
+                onClick={() => setFilters((currentFilters) => ({ ...currentFilters, page: currentFilters.page - 1 }))} className="inline-flex items-center gap-1 rounded-lg border border-ash-light px-3 py-1.5 font-semibold text-text-main hover:bg-ash-lighter disabled:opacity-40">
+                <ChevronLeft size={16} aria-hidden="true" /> Previous
+              </button>
+              <button type="button" disabled={lastRowNumber >= totalCount || studioListQuery.isFetching}
+                //////////////////CHANGES STARTED //////////////////////////
+                title={(lastRowNumber >= totalCount || studioListQuery.isFetching) ? lastRowNumber >= totalCount ? "This is the last page" : "Loading…" : undefined}
+                /////////////////////////CHGNES ENDED/////////////////////////
+                onClick={() => setFilters((currentFilters) => ({ ...currentFilters, page: currentFilters.page + 1 }))} className="inline-flex items-center gap-1 rounded-lg border border-ash-light px-3 py-1.5 font-semibold text-text-main hover:bg-ash-lighter disabled:opacity-40">
                 Next <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>

@@ -50,6 +50,8 @@ interface QuoteProps {
     // Products & Totals
     furnitures: any[];
     grandTotal: number;
+        gstPercent?: number;
+
     localPreviews: Record<string, string>;
     isBlurred?: boolean;
     showSaveTemplateButton?: boolean
@@ -74,7 +76,7 @@ const QuoteType4: React.FC<QuoteProps> = ({
     data, clientDetailsFallback, projectDetailsFallback,
     showSaveTemplateButton,
     brandlistString, DEFAULT_QUOTE_TEXTS,
-    furnitures, grandTotal, localPreviews, isBlurred, preSaleslocalPreviews,
+    furnitures, grandTotal, gstPercent, localPreviews, isBlurred, preSaleslocalPreviews,
     isSaving, handleSaveTemplate, handlePrint,
     usedIn, commonMaterial, commonMaterialScopeOfWork,
 
@@ -110,6 +112,12 @@ const QuoteType4: React.FC<QuoteProps> = ({
         (sum: number, item: any) => sum + (item?.rowTotal || 0),
         0
     );
+
+     // grandTotal (from backend) is pre-GST; GST is calculated here on the client-facing quote only
+    const showGst = usedIn === "quoteForClients";
+    const effectiveGstPercent = gstPercent || 0;
+    const gstAmount = showGst ? Math.round(((grandTotal || 0) * effectiveGstPercent) / 100) : 0;
+    const finalTotalWithGst = showGst ? (grandTotal || 0) + gstAmount : (grandTotal || 0);
 
 
     return (
@@ -488,10 +496,39 @@ const QuoteType4: React.FC<QuoteProps> = ({
 
                 {/* end of image gallery */}
 
-                <div className="mt-10 text-right">
+                {/* <div className="mt-10 text-right">
                     <div className="inline-block bg-green-50 border border-green-200 rounded-md px-6 py-4">
                         <p className="text-md font-medium text-gray-700 mb-1">Grand Total</p>
                         <p className="text-2xl font-bold text-green-700">₹{grandTotal?.toLocaleString("en-in")}</p>
+                    </div>
+                </div> */}
+
+
+                                <div className="mt-10 text-right">
+                    <div className="inline-block bg-green-50 border border-green-200 rounded-md px-6 py-4 space-y-2 min-w-[280px]">
+                        {showGst ? (
+                            <>
+                                <div className="flex items-center justify-between gap-6">
+                                    <p className="text-sm text-gray-600">Amount (before GST)</p>
+                                    <p className={`${isBlurred ? "blur-sm" : ""} text-sm font-semibold text-gray-800`}>₹{grandTotal?.toLocaleString("en-IN")}</p>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-6">
+                                    <p className="text-sm text-gray-600">GST ({effectiveGstPercent}%)</p>
+                                    <p className={`${isBlurred ? "blur-sm" : ""} text-sm font-semibold text-gray-800`}>₹{gstAmount.toLocaleString("en-IN")}</p>
+                                </div>
+
+                                <div className="border-t border-green-200 pt-2">
+                                    <p className="text-md font-medium text-gray-700 mb-1">Grand Total (incl. GST)</p>
+                                    <p className={`${isBlurred ? "blur-sm" : ""} text-2xl font-bold text-green-700`}>₹{finalTotalWithGst.toLocaleString("en-IN")}</p>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <p className="text-md font-medium text-gray-700 mb-1">Grand Total</p>
+                                <p className="text-2xl font-bold text-green-700">₹{grandTotal?.toLocaleString("en-in")}</p>
+                            </>
+                        )}
                     </div>
                 </div>
 

@@ -34,6 +34,12 @@ export type CoreMaterialRow = {
   remarks: string;
   imageUrl?: string;
   previewUrl?: string;
+
+  ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+  // Board and laminate amount from the 3D studio (before profit). Used while the sheets and thicknesses are the
+  // studio's; null / missing (every quote typed by hand) = sheets × rate as before.
+  studioMaterialCost?: number | null;
+  ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 };
 
 export type SimpleItemRow = {
@@ -122,6 +128,34 @@ export const RATES = {
   outerLaminate: 1, // Change from 'laminate'
 };
 
+
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+// Quotes made from the 3D studio (quote.fromInternalQuote = true) carry the studio's board amount of each core
+// row at the start of its remarks, as "[Studio boards ₹3797.01]" (the model has no field for it). While a row
+// keeps it, the pages use that amount instead of sheets × rate, so the quote shows the studio's total.
+// Typed quotes (fromInternalQuote = false) never read it: they work exactly as before.
+const STUDIO_BOARDS_TAG = /^\s*\[Studio boards ₹(-?\d+(?:\.\d+)?)\]\s*/;
+
+/** The studio board amount of a core row, or null when the row is priced from sheets × rate. */
+export const studioBoardAmountOf = (
+  row: { studioMaterialCost?: number | null; remarks?: string | null },
+  fromStudioQuote: boolean,
+): number | null => {
+  if (!fromStudioQuote) return null;
+  if (row.studioMaterialCost !== null && row.studioMaterialCost !== undefined) return Number(row.studioMaterialCost) || 0;
+  const match = STUDIO_BOARDS_TAG.exec(row.remarks || "");
+  return match ? Number(match[1]) : null;
+};
+
+/** The same row priced from sheets × rate from now on: amount cleared and the tag taken out of the remarks. */
+export const withoutStudioBoardAmount = <Row extends { studioMaterialCost?: number | null; remarks?: string | null }>(row: Row): Row => ({
+  ...row,
+  studioMaterialCost: null,
+  remarks: (row.remarks || "").replace(STUDIO_BOARDS_TAG, ""),
+});
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+
 const emptyCoreMaterial = (): CoreMaterialRow => ({
   itemName: "",
   materialUsed: "plywood",
@@ -199,9 +233,21 @@ export const calculateCoreMaterialCosts = (
     // const finalRowTotal = (materialBaseWithLocalProfit + labourPerRow + fabPerRow) * productMultiplier;
 
 
-    const materialBase = (plywoodQty * RATES.plywood +
-      innerQty * RATES.innerLaminate +
-      outerQty * RATES.outerLaminate);
+
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    // A row made from the 3D studio keeps the studio's board amount until someone changes its sheets or thickness.
+    const hasStudioMaterialCost = row.studioMaterialCost !== null && row.studioMaterialCost !== undefined;
+    const materialBase = hasStudioMaterialCost
+      ? Number(row.studioMaterialCost) || 0
+      : (plywoodQty * RATES.plywood +
+        innerQty * RATES.innerLaminate +
+        outerQty * RATES.outerLaminate);
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+
+    // const materialBase = (plywoodQty * RATES.plywood +
+    //   innerQty * RATES.innerLaminate +
+    //   outerQty * RATES.outerLaminate);
 
     // ✅ CHECK FOR LOCAL OVERRIDE
     const hasLocalMargin = (row.profitOnMaterial || 0) > 0;
@@ -522,7 +568,27 @@ const FurnitureForm: React.FC<Props> = ({
         ...(updated[rowIndex][key] || {}),
         ...value,
       };
+
+      // ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+      // // Sheets or thickness changed by hand: this row is no longer the studio's, price it from sheets × rate.
+      // updated[rowIndex].studioMaterialCost = null;
+      // ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+      ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+      // Sheets or thickness changed by hand: this row is no longer the studio's, price it from sheets × rate.
+      updated[rowIndex] = withoutStudioBoardAmount(updated[rowIndex]);
+      ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
     }
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    else if (key === "remarks") {
+      // Removing "[Studio boards ₹…]" from the remarks also stops the studio amount for this row.
+      const hadStudioAmount = updated[rowIndex].studioMaterialCost !== null && updated[rowIndex].studioMaterialCost !== undefined;
+      updated[rowIndex].remarks = value;
+      if (hadStudioAmount) updated[rowIndex].studioMaterialCost = studioBoardAmountOf({ remarks: value }, true);
+    }
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+
 
 
     else {
@@ -1133,7 +1199,11 @@ const FurnitureForm: React.FC<Props> = ({
 
     // ✅ RESET: When Product Profit changes, clear all individual row margins
     const coreToProcess = shouldReset
-      ? data.coreMaterials.map(row => ({ ...row, profitOnMaterial: 0, profitOnLabour: 0 }))
+      // ? data.coreMaterials.map(row => ({ ...row, profitOnMaterial: 0, profitOnLabour: 0 }))
+      ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+      // Rows from the 3D studio keep profitOnLabour: there it is not a profit but the studio's labour adjustment (hub %).
+      ? data.coreMaterials.map(row => ({ ...row, profitOnMaterial: 0, profitOnLabour: row.studioMaterialCost != null ? row.profitOnLabour : 0 }))
+      ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
       : data.coreMaterials;
 
     const fittingsToProcess = shouldReset

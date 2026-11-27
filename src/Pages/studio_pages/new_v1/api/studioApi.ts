@@ -1,3 +1,4 @@
+// my version
 //studioApi.ts 
 import { isAxiosError } from "axios";
 import type { AxiosInstance } from "axios";
@@ -18,6 +19,9 @@ import type {
   UpdateStudioRequest,
 } from "../types/studioApi.types";
 import type { StudioSettings } from "../types/studio.types";
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+import type { AiFloorPlanResult } from "../planReader/aiPlanReader";
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 
 /** Base path of the Studio routes. TODO (check imports only): match where the router is mounted. */
 export const STUDIO_API_BASE_PATH = "/studios";
@@ -143,6 +147,10 @@ export const uploadFloorPlanRequest = (
   formData.append("addSuggestedFurniture", String(payload.addSuggestedFurniture));
   formData.append("extraction", JSON.stringify(payload.extraction));
   formData.append("rooms", JSON.stringify(payload.rooms));
+  //////////////////////////CHAGNES STARTED//////////////////////////
+  if (payload.excludedTrades && payload.excludedTrades.length > 0) formData.append("excludedTrades", JSON.stringify(payload.excludedTrades));
+  /////////////////////////////CHANGES ENDED//////////////////////////
+
   return unwrap<StudioDocument>(
     api.put(`${STUDIO_API_BASE_PATH}/${organizationId}/${studioId}/upload-floor-plan`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
@@ -155,3 +163,89 @@ export const uploadFloorPlanRequest = (
     "Could not upload the floor plan"
   );
 };
+
+
+
+
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+/* ------------------------- Floor plan: Extract with AI ------------------------- */
+
+/** "Extract with AI": the rendered plan page goes to the backend, which asks Gemini; nothing is saved. */
+export const readFloorPlanWithAiRequest = (api: AxiosInstance, organizationId: string, studioId: string, pageImage: Blob, pageNumber: number) => {
+  const formData = new FormData();
+  formData.append("image", pageImage, `plan-page-${pageNumber}.jpg`);
+  formData.append("pageNumber", String(pageNumber));
+  return unwrap<AiFloorPlanResult>(
+    api.post(`${STUDIO_API_BASE_PATH}/${organizationId}/${studioId}/floor-plan-ai`, formData, { headers: { "Content-Type": "multipart/form-data" }, timeout: 120000 }),
+    "Could not read the plan with AI"
+  );
+};
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
+/* ------------------------- Studio -> internal quote ------------------------- */
+
+/** What the backend returns for a studio turned into an internal quote (preview and create). */
+export interface StudioInternalQuoteSummary {
+  furnitureCount: number;
+  plywoodSheets: number;
+  laminateSheets: number;
+  carpenterDays: number;
+  furnitureLabourCost: number;
+  otherLabourCost: number;
+  furnitureTotal: number;
+  wallsTotal: number;
+  floorTotal: number;
+  ceilingTotal: number;
+  openingsTotal: number;
+  lightingTotal: number;
+  electricalTotal: number;
+  decorTotal: number;
+  siteLabourTotal: number;
+  /** Profit added on the common materials rows, on top of the group totals above (which are before profit). */
+  commonProfitPercentage: number;
+  commonProfitAmount: number;
+  grandTotal: number;
+   gstPercent: number;
+  gstAmount: number;
+  grandTotalWithGst: number;
+  
+  studioSubtotal: number;
+  /** Profit on common materials, which the studio price does not have: the expected part of differenceFromStudio. */
+  commonMaterialProfitNotInStudio: number;
+  differenceFromStudio: number;
+}
+
+export interface StudioInternalQuoteResult {
+  /** The internal quote (MaterialQuoteModel shape). Only the fields this screen shows are typed. */
+  quote: { _id?: string; quoteNo: string | null; mainQuoteName: string | null; grandTotal: number };
+  warnings: string[];
+  summary: StudioInternalQuoteSummary;
+}
+
+/** Preview: what the internal quote would hold. Saves nothing. */
+// export const previewInternalQuoteRequest = (api: AxiosInstance, organizationId: string, studioId: string) =>
+//   unwrap<StudioInternalQuoteResult>(api.get(`${STUDIO_API_BASE_PATH}/${organizationId}/${studioId}/internal-quote`), "Could not prepare the internal quote");
+// // carpenterDayRate: the labour rate configuration's carpenter day rate (category "plywood"), the rate the
+// // internal quote page uses; the backend uses it so the internal quote shows the studio's labour. 0 = not known.
+// export const previewInternalQuoteRequest = (api: AxiosInstance, organizationId: string, studioId: string, carpenterDayRate = 0) =>
+//   unwrap<StudioInternalQuoteResult>(api.get(`${STUDIO_API_BASE_PATH}/${organizationId}/${studioId}/internal-quote`, { params: carpenterDayRate > 0 ? { carpenterDayRate } : {} }), "Could not prepare the internal quote");
+
+
+// /** Creates the internal quote from the saved studio. */
+// // export const createInternalQuoteRequest = (api: AxiosInstance, organizationId: string, studioId: string, payload: { quoteCategory?: string }) =>
+// export const createInternalQuoteRequest = (api: AxiosInstance, organizationId: string, studioId: string, payload: { quoteCategory?: string; carpenterDayRate?: number }) =>
+
+//   unwrap<StudioInternalQuoteResult>(api.post(`${STUDIO_API_BASE_PATH}/${organizationId}/${studioId}/internal-quote`, payload), "Could not create the internal quote");
+
+
+// carpenterDayRate: the labour rate configuration's carpenter day rate (category "plywood"), the rate the
+// internal quote page uses; the backend uses it so the internal quote shows the studio's labour. 0 = not known.
+// basePath: "/studios" for a studio (default), "/studio-variants" for a variation (studioId is then the variation's id).
+export const previewInternalQuoteRequest = (api: AxiosInstance, organizationId: string, studioId: string, carpenterDayRate = 0, basePath = STUDIO_API_BASE_PATH) =>
+  unwrap<StudioInternalQuoteResult>(api.get(`${basePath}/${organizationId}/${studioId}/internal-quote`, { params: carpenterDayRate > 0 ? { carpenterDayRate } : {} }), "Could not prepare the internal quote");
+
+
+/** Creates the internal quote from the saved studio. */
+export const createInternalQuoteRequest = (api: AxiosInstance, organizationId: string, studioId: string, payload: { quoteCategory?: string; carpenterDayRate?: number }, basePath = STUDIO_API_BASE_PATH) =>
+  unwrap<StudioInternalQuoteResult>(api.post(`${basePath}/${organizationId}/${studioId}/internal-quote`, payload), "Could not create the internal quote");
+

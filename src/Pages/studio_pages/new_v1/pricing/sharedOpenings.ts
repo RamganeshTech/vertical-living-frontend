@@ -20,6 +20,7 @@ const PRIVACY_RANK: Record<RoomKind, number> = {
   foyer: 1,
   other: 1,
   balcony: 0,
+  lift: 1
 };
 
 /** Rooms are drawn this far apart at most across a shared wall (wall thickness plus drawing slack), mm. */

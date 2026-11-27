@@ -1,18 +1,26 @@
+
+
+//  roomtextreader.ts
+
 import type { RoomKind } from "../types/studio.types";
 import { parseDimension } from "./lengthParsing";
 import type { DetectedRoom, ParsedDimension, PlanTextItem } from "./planReader.types";
+////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+import { isFurnitureLabel } from "./furnitureTextReader";
+///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
 
 const MINIMUM_ROOM_SIDE = 600;
 const MAXIMUM_ROOM_SIDE = 20000;
 
 /** Labels that are never rooms (lifts, shafts, notes, title block words…). */
 const NOT_A_ROOM_PATTERN =
-  /\b(size|qty|s\.?no|lift|ots|shaft|duct|corridor|stair|staircase|slab|wide|lintel|sill|scale|loft|note|legend|ventilator|grill|joinery|parking|setback|road|plot|site|fire|schedule|drg|plan|dimensions?)\b/i;
+  /\b(size|qty|s\.?no|ots|shaft|duct|corridor|stair|staircase|slab|wide|lintel|sill|scale|loft|note|legend|ventilator|grill|joinery|parking|setback|road|plot|site|fire|schedule|drg|plan|dimensions?)\b/i;
 const OPENING_WORD_PATTERN = /\b(door|window|vent|opening|french|sliding|upvc|frame)\b/i;
 
 /** Room type from the label, for example "M.BED" → bedroom. */
 export const roomKindFromName = (roomName: string): RoomKind => {
   const name = roomName.toLowerCase();
+    if (/\blift\b|elevator/.test(name)) return "lift";
   if (/kitchen|pantry/.test(name)) return "kitchen";
   if (/kid|child|nursery/.test(name)) return "kidsRoom";
   if (/bed|guest|master/.test(name)) return "bedroom";
@@ -118,7 +126,12 @@ export const roomsFromText = (textItems: PlanTextItem[], startingReviewKey: numb
         -(nameItem.centreX - candidate.item.centreX) * Math.sin(angleInRadians) + (nameItem.centreY - candidate.item.centreY) * Math.cos(angleInRadians);
       const unknownKindPenalty = roomKindFromName(nameItem.text) === "other" ? 1.8 : 1;
       const nameBelowSizePenalty = offsetAcrossText < 0 ? 1 : 1.4;
-      pairings.push({ candidate, nameItem, score: distance * unknownKindPenalty * nameBelowSizePenalty });
+      ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+      // A furniture label ("WARDROBE", "BED") near a room size is taken only when no real room name is closer.
+      const furniturePenalty = isFurnitureLabel(nameItem.text) ? 2.5 : 1;
+      pairings.push({ candidate, nameItem, score: distance * unknownKindPenalty * nameBelowSizePenalty * furniturePenalty });
+      ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
+
     }
   }
   pairings.sort((firstPairing, secondPairing) => firstPairing.score - secondPairing.score);
@@ -126,6 +139,10 @@ export const roomsFromText = (textItems: PlanTextItem[], startingReviewKey: numb
     if (pairing.candidate.matchedName || usedNameItems.has(pairing.nameItem)) continue;
     pairing.candidate.matchedName = { text: pairing.nameItem.text, centreX: pairing.nameItem.centreX, centreY: pairing.nameItem.centreY };
     usedNameItems.add(pairing.nameItem);
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    // The name is part of a room now, so it is not read again as a furniture label.
+    pairing.nameItem.isUsedForRoom = true;
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
   }
 
   const rooms: DetectedRoom[] = [];
@@ -156,6 +173,10 @@ export const roomsFromText = (textItems: PlanTextItem[], startingReviewKey: numb
 
   for (const nameItem of nameItems) {
     if (usedNameItems.has(nameItem)) continue;
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    // A furniture label with no size is furniture, not a room ("BED", "STUDY TABLE" used to become rooms).
+    if (isFurnitureLabel(nameItem.text)) continue;
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
     const roomKind = roomKindFromName(nameItem.text);
     if (roomKind === "other") continue;
     const isNearExistingRoom = rooms.some(
@@ -164,6 +185,9 @@ export const roomsFromText = (textItems: PlanTextItem[], startingReviewKey: numb
         Math.hypot(room.labelPosition.x - nameItem.centreX, room.labelPosition.y - nameItem.centreY) < nameItem.fontSize * (room.roomKind === roomKind ? 9 : 2)
     );
     if (isNearExistingRoom) continue;
+    ////////////////////////////////CHANGES STARTED/////////////////////////////////////////
+    nameItem.isUsedForRoom = true;
+    ///////////////////////////////CHANGES ENDED////////////////////////////////////////////////
     rooms.push({
       reviewKey: nextReviewKey++,
       name: cleanRoomName(nameItem.text),

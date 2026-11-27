@@ -106,6 +106,9 @@ export const PriceListImportDialog = ({ editor, onClose }: { editor: StudioEdito
             <button
               type="button"
               disabled={!file || ratesToApply.length === 0 || editor.isApplyingPriceList}
+              //////////////////CHANGES STARTED //////////////////////////
+              title={(!file || ratesToApply.length === 0 || editor.isApplyingPriceList) ? !file ? "Choose a price list file first" : ratesToApply.length === 0 ? "No rates in this file to apply" : "Please wait: the rates are being applied" : undefined}
+              /////////////////////////CHGNES ENDED/////////////////////////
               onClick={() => {
                 if (!file) return;
                 editor.applyPriceList(file, rows.length, ratesToApply);

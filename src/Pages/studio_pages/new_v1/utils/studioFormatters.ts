@@ -31,6 +31,8 @@ export const ROOM_KIND_LABELS: Record<RoomKind, string> = {
   utility: "Utility",
   bathroom: "Bathroom",
   balcony: "Balcony",
+    lift: "Lift",
+
   other: "Other room",
 };
 

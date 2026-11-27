@@ -1,5 +1,11 @@
+
+//  MY VERSION
+
 // StudioApiError.type.ts
 
+///////////////////CHAGNES STARTED//////////////////////////////////
+import type { StudioDocumentsSnapshot } from "./studio.types";
+/////////////////////CHAGNES ENDED///////////////////////////////////
 import type {
   CeilingType,
   DecorItem,
@@ -32,6 +38,10 @@ import type {
   // StudioLabourCosts,
   AdditionalCharge,
 } from "./studio.types";
+import type { StudioLabourPlan } from "../labourEngine/labourEngineTypes";
+
+import type { StudioMasterMaterials } from "./studio.types";
+
 
 export interface ApiSuccessBody<ResponseData> {
   ok: true;
@@ -56,10 +66,10 @@ export type WithOptionalId<Item extends { _id: string }> = Omit<Item, "_id"> & {
 export type WallLayerForSave = WithOptionalId<WallLayer>;
 export type WallForSave = Omit<WithOptionalId<Wall>, "layers"> & { layers: WallLayerForSave[] };
 export type OpeningForSave = Omit<WithOptionalId<Opening>, "priceBreakdown"> & { priceBreakdown: WithOptionalId<PriceBreakdownLine>[] };
-  export type FurnitureForSave = Omit<WithOptionalId<FurnitureItem>, "accessories" | "priceBreakdown"> & {
-    accessories: WithOptionalId<FurnitureAccessory>[];
-    priceBreakdown: WithOptionalId<PriceBreakdownLine>[];
-  };
+export type FurnitureForSave = Omit<WithOptionalId<FurnitureItem>, "accessories" | "priceBreakdown"> & {
+  accessories: WithOptionalId<FurnitureAccessory>[];
+  priceBreakdown: WithOptionalId<PriceBreakdownLine>[];
+};
 export type DecorForSave = WithOptionalId<DecorItem>;
 export type LightForSave = WithOptionalId<StudioLight>;
 export type ElectricalPointForSave = WithOptionalId<ElectricalPoint>;
@@ -83,9 +93,22 @@ export interface UpdateStudioRequest {
   viewerSettings?: { shadowCastingLightLimit?: number; defaultLightingMode?: LightingMode };
   studioRates?: StudioRateForSave[];
   additionalCharges?: AdditionalCharge[];
-    // labourCost?: StudioLabourCosts[];
+  // labourCost?: StudioLabourCosts[];
+  /** Labour Engine plan: this quote's settings and the latest calculation record. */
+  hub?: { hubId: string | null; materialPercentage: number | null; labourPercentage: number | null } | null;
+  labourPlan?: Pick<StudioLabourPlan, "settings" | "latestRecord">;
   quotationDetails?: QuotationDetails;
   rooms?: RoomForSave[];
+  /** Whole-home plywood, inner and outer laminate (studio variant page). */
+  masterMaterials?: StudioMasterMaterials | null;
+  ///////////////////CHAGNES STARTED//////////////////////////////////
+  /** The documents' figures (sheets, BOQ, project cost, quote totals, cut list), rebuilt on every save. */
+  documentsSnapshot?: StudioDocumentsSnapshot | null;
+  /////////////////////CHAGNES ENDED///////////////////////////////////
+  //////////////////////////CHAGNES STARTED//////////////////////////
+  /** Quote tab "Calculate the fabrication cost" switch. */
+  isFabricationCostEnabled?: boolean;
+  /////////////////////////////CHANGES ENDED//////////////////////////
 }
 
 export type StudioSettingsForSave = Omit<StudioSettings, "_id" | "organizationId" | "updatedBy" | "updatedAt">;
@@ -232,7 +255,14 @@ export interface FloorPlanUploadRequest {
     warnings: string[];
   };
   rooms: ImportedRoomPayload[];
+
+  //////////////////////////CHAGNES STARTED//////////////////////////
+  /** Trade keys left out of the labour after a fresh import (every trade: labour starts at ₹0). */
+  excludedTrades?: string[];
+  /////////////////////////////CHANGES ENDED//////////////////////////
 }
+
+
 
 export interface DeletedStudioResult {
   studioId: string;

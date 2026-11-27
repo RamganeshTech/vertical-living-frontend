@@ -61,7 +61,11 @@ export const CreateStudioDialog = ({ organizationId, onClose, onCreated }: Creat
               <p className="text-xs text-text-muted">Next you will upload the floor plan.</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} disabled={isSaving} className="rounded-lg p-1.5 text-text-soft hover:bg-ash-lighter" aria-label="Close">
+          <button type="button" onClick={onClose} disabled={isSaving}
+            //////////////////CHANGES STARTED //////////////////////////
+            title={(isSaving) ? "Please wait: the studio is being created" : undefined}
+            /////////////////////////CHGNES ENDED/////////////////////////
+            className="rounded-lg p-1.5 text-text-soft hover:bg-ash-lighter" aria-label="Close">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -101,10 +105,18 @@ export const CreateStudioDialog = ({ organizationId, onClose, onCreated }: Creat
         </div>
 
         <div className="flex justify-end gap-2 border-t border-ash-light px-6 py-4">
-          <button type="button" onClick={onClose} disabled={isSaving} className="rounded-lg border border-ash-light px-4 py-2 text-sm font-semibold text-text-main hover:bg-ash-lighter">
+          <button type="button" onClick={onClose} disabled={isSaving}
+            //////////////////CHANGES STARTED //////////////////////////
+            title={(isSaving) ? "Please wait: the studio is being created" : undefined}
+            /////////////////////////CHGNES ENDED/////////////////////////
+            className="rounded-lg border border-ash-light px-4 py-2 text-sm font-semibold text-text-main hover:bg-ash-lighter">
             Cancel
           </button>
-          <button type="submit" disabled={isSaving} className="inline-flex items-center gap-2 rounded-lg bg-action-primary px-4 py-2 text-sm font-semibold text-white hover:bg-action-primary-hover disabled:opacity-60">
+          <button type="submit" disabled={isSaving}
+            //////////////////CHANGES STARTED //////////////////////////
+            title={(isSaving) ? "Please wait: the studio is being created" : undefined}
+            /////////////////////////CHGNES ENDED/////////////////////////
+            className="inline-flex items-center gap-2 rounded-lg bg-action-primary px-4 py-2 text-sm font-semibold text-white hover:bg-action-primary-hover disabled:opacity-60">
             {isSaving && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
             {isSaving ? "Creating…" : "Create and continue"}
           </button>

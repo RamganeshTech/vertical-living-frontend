@@ -22,3 +22,11 @@ export const notifyStudioError = (error: unknown, fallbackDescription: string): 
   const options: StudioToastOptions = { title: isConflict ? "Changed somewhere else" : "Error", description, variant: "destructive" };
   toast(options);
 };
+
+
+
+/** Amber toast for non-blocking notices — e.g. "not available here, do it elsewhere". */
+export const notifyStudioWarning = (title: string, description: string): void => {
+  const options: StudioToastOptions = { title, description, variant: "warning" };
+  toast(options);
+};

@@ -1,4 +1,11 @@
 
+
+
+
+
+// My VERSION
+
+
 // studio.types.ts
 /**
  * Studio types as the browser receives them (ids are strings, dates are ISO strings).
@@ -31,6 +38,7 @@ import type {
   WALL_ROWS,
   WALLPAPER_PATTERNS,
 } from "./studioEnums";
+import type { StudioLabourPlan } from "../labourEngine/labourEngineTypes";
 
 /* ------------------------------------------------------------------ */
 /* Enum types                                                          */
@@ -107,6 +115,13 @@ export interface MaterialSelection {
   rateConfigurationItemName: string;
   unitPrice: number;
   unit: PriceUnit;
+
+  /**
+   * Who chose this material for a furniture: "master" (whole-home choice on the studio variant page), "room"
+   * ("apply to all furniture in this room") or "furniture" (that furniture alone). A whole-home choice is not
+   * applied over "room" and "furniture" choices. Empty or missing on older studios.
+   */
+  appliedBy?: "" | "master" | "room" | "furniture";
 }
 
 
@@ -267,6 +282,58 @@ export interface FurnitureMaterials {
   hangingRod: MaterialSelection;
 }
 
+/**
+ * Full labour detail of one furniture item, from the Labour Engine. Saved next to labourCost (which stays a
+ * number) so the studio can be turned into an internal quote and the labour can be rechecked later.
+ */
+export interface FurnitureLabour {
+  /** Trade key from the Labour Engine, "carpentry" today. */
+  trade: string;
+  /** Where the unit is built: "site" or "factory". */
+  route: string | null;
+  /** Skilled workers (carpenters) in the crew. */
+  labourCount: number;
+  /** Days for that crew, rounded up to half a day. */
+  days: number;
+  /** Exact skilled man-days = skilledHours / hoursPerDay. */
+  manDays: number;
+  hoursPerDay: number;
+  skilledHours: number;
+  /** Helper hours: a share of the skilled hours, not a separate person-type. */
+  helperHours: number;
+  skilledCost: number;
+  helperCost: number;
+  /** Final ₹ = skilledCost + helperCost; always the same as the furniture's labourCost. */
+  labourCost: number;
+  /** The working, so the figure can be rechecked. */
+  method: string;
+
+  /** Carpenter day rate the Labour Engine used for this furniture (Labour Engine / hub rate card). */
+  dayRate?: number;
+
+
+}
+
+///////////////////CHAGNES STARTED//////////////////////////////////
+/**
+ * Factory fabrication of one furniture (cutting, edge banding, boring), when it is built in the factory.
+ * fabricationCost = sheets × sheetAreaSquareFeet × ratePerSquareFoot (carcass + back panel sheets; laminate not counted).
+ */
+export interface FurnitureFabrication {
+  route: string;
+  edgeBanding: string;
+  edgeBandingLabel: string;
+  ratePerSquareFoot: number;
+  carcassSheets: number;
+  backPanelSheets: number;
+  sheets: number;
+  sheetAreaSquareFeet: number;
+  squareFeet: number;
+  fabricationCost: number;
+  method: string;
+}
+
+/////////////////////CHAGNES ENDED///////////////////////////////////
 export interface FurnitureItem extends PricedFields {
   _id: string;
   code: string;
@@ -285,8 +352,21 @@ export interface FurnitureItem extends PricedFields {
   hasUpholsteredHeadboard: boolean;
   isCustomSize: boolean;
   shutterFinishOverride: MaterialSelection | null;
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  /** Design variation key (catalog/furnitureVariants.ts), e.g. "sliding" for a wardrobe. Not set: the standard design. */
+  designVariant?: string | null;
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
   accessories: FurnitureAccessory[];
   materialOverrides?: FurnitureMaterials | null;
+
+  //////////////////CHANGES STARTED //////////////////////////
+  /**
+   * Quantities typed by hand in the Materials panel, per material (role). Sheet materials (plywood, back panel,
+   * laminate) in pieces (8 × 4 ft sheets), the others in their own unit. Not set: the calculated quantity is used.
+   */
+  materialQuantities?: Partial<Record<keyof FurnitureMaterials, number>> | null;
+  /////////////////////////CHGNES ENDED/////////////////////////
+
   pricingMethod: FurniturePricingMethod;
   priceBreakdown: PriceBreakdownLine[];
 
@@ -294,6 +374,12 @@ export interface FurnitureItem extends PricedFields {
   // labourCost: number;
   installationCost: number;
   marginAmount: number;
+  labour?: FurnitureLabour | null;
+  ///////////////////CHAGNES STARTED//////////////////////////////////
+  /** Factory fabrication ₹ (0 when built at site). Included in totalPrice. */
+  fabricationCost?: number;
+  fabrication?: FurnitureFabrication | null;
+  /////////////////////CHAGNES ENDED///////////////////////////////////
 }
 
 export interface DecorItem extends PricedFields {
@@ -331,7 +417,7 @@ export interface StudioLight extends PricedFields {
   isSwitchedOn: boolean;
   placement: ObjectPlacement;
   height: number;
-  unit:"piece"
+  unit: "piece"
   lengthInRunningFeet: number;
   isIncludedInQuote: boolean;
   wiring: LightWiring;
@@ -546,8 +632,34 @@ export interface IStudio {
   quotationDetails: QuotationDetails;
   viewerSettings: ViewerSettings;
   rooms: Room[];
+
   // labourCost: StudioLabourCosts[]
   additionalCharges: AdditionalCharge[]
+  /** Labour Engine plan of this quote (labourEngine module); null on studios saved before it existed. */
+
+  hub: {
+    hubId: string | null
+    materialPercentage: number | null,
+    labourPercentage: number | null
+  },
+
+  /** Whole-home plywood, inner and outer laminate chosen on the studio variant page (null when not chosen). */
+  masterMaterials?: StudioMasterMaterials | null;
+
+
+  ///////////////////CHAGNES STARTED//////////////////////////////////
+  /** The calculated figures of the documents (sheets, BOQ, project cost, quote totals, cut list), saved on every save. */
+  documentsSnapshot?: StudioDocumentsSnapshot | null;
+  /////////////////////CHAGNES ENDED///////////////////////////////////
+  //////////////////////////CHAGNES STARTED//////////////////////////
+  /** Quote tab "Calculate the fabrication cost" switch. false: factory fabrication is ₹0 everywhere. Missing (older studios) = on. */
+  isFabricationCostEnabled?: boolean;
+  /////////////////////////////CHANGES ENDED//////////////////////////
+
+  labourPlan?: StudioLabourPlan | null;
+  /** Set when the client approves the quote; the labour plan is then frozen. */
+
+  clientApproved?: boolean;
   totals: StudioTotals;
   lock: EditLock;
   createdBy: string | null;
@@ -592,3 +704,47 @@ export interface StudioListResult {
   page: number;
   pageSize: number;
 }
+
+
+
+
+/** Whole-home material choices of the studio variant page; each one is applied to every furniture of every room. */
+export interface StudioMasterMaterials {
+  plywood: MaterialSelection | null;
+  innerLaminate: MaterialSelection | null;
+  outerLaminate: MaterialSelection | null;
+
+  //////////////////CHANGES STARTED //////////////////////////
+  /** Back panel plywood, for the furniture that has a back panel (wardrobe, TV unit, kitchen units …; not beds). */
+  backPanel?: MaterialSelection | null;
+  /////////////////////////CHGNES ENDED/////////////////////////
+}
+
+export type MasterMaterialKey = keyof StudioMasterMaterials;
+
+
+//////////////////CHANGES STARTED //////////////////////////
+// export const EMPTY_MASTER_MATERIALS: StudioMasterMaterials = { plywood: null, innerLaminate: null, outerLaminate: null };
+export const EMPTY_MASTER_MATERIALS: StudioMasterMaterials = { plywood: null, innerLaminate: null, outerLaminate: null, backPanel: null };
+/////////////////////////CHGNES ENDED/////////////////////////
+
+
+///////////////////CHAGNES STARTED//////////////////////////////////
+/**
+ * The figures of the documents, worked out from the design and saved with the studio on every save (drawings and
+ * Modular 2D are drawn from the design, so they are not stored). Read-only: it is rebuilt on the next save.
+ */
+export interface StudioDocumentsSnapshot {
+  calculatedAt: string;
+  /** Whole house: carcass, back panel and laminate sheets by thickness and brand (each furniture's sheets added up). */
+  sheets: { role: string; thickness: number | null; material: string; brand: string; sheets: number; squareFeet: number; amount: number }[];
+  /** Sheets of each furniture and board, from its own cut list. */
+  furnitureSheets: { roomName: string; unitCode: string; unitName: string; boardRole: string; materialName: string; thickness: number; sheetCount: number; sheetSquareFeet: number; panelSquareFeet: number; fabricationCost: number }[];
+  cutList: { totalSheets: number; panelCount: number; boards: { materialName: string; thickness: number; sheets: number; panelCount: number; edgeBandingMetres: number }[] };
+  boq: { key: string; letter: string; title: string; lines: { itemNo: string; description: string; detail: string; brand: string; quantity: number; unit: string; alsoAs: string[]; working: string }[] }[];
+  projectCost: { key: string; letter: string; title: string; subtotal: number; lines: { itemNo: string; description: string; detail: string; quantity: number; unit: string; rate: number; amount: number }[] }[];
+  projectCostTotal: number;
+  fabricationTotal: number;
+  quotation: { subtotal: number; labourTotal: number; adjustmentAmount: number; taxableAmount: number; gstAmount: number; grandTotal: number; rooms: { roomName: string; subtotal: number }[] };
+}
+/////////////////////CHAGNES ENDED///////////////////////////////////

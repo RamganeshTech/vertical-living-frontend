@@ -7,7 +7,11 @@ import { roundCurrency, squareFeet } from "../pricing/studioPricing";
  * front/shutter face — a bed, table or bench is worked on lying down, not stood up.
  * Everything else (wardrobes, units, racks, etc.) is billed on its front face (width x height).
  */
-export const SURFACE_BILLED_BUILDS = new Set(["bed", "table", "bench"]);
+//////////////////////////////CHANGES STARTED////////////////////////////
+// export const SURFACE_BILLED_BUILDS = new Set(["bed", "table", "bench"]);
+// A swing is billed on its seat (width x depth), like a bench.
+export const SURFACE_BILLED_BUILDS = new Set(["bed", "table", "bench", "swing"]);
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
 
 /** The billable labour area in sqft for one furniture item, by its catalog build type. */
 export const furnitureLabourArea = (furnitureType: string, width: number, height: number, depth: number): number => {

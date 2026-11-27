@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Minus, Plus, RotateCw, Sofa, Sparkles, Trash2 } from "lucide-react";
 import { DECOR_CATALOG, DECOR_GROUPS } from "../../catalog/decorCatalog";
@@ -17,7 +18,11 @@ import {
   resizeDecor,
   resizeFurniture,
   rotateFurnishing,
-  setRoomFurnitureMaterial,
+   setRoomFurnitureMaterial,
+  //////////////////////////////CHANGES STARTED////////////////////////////
+  setFurnitureVariant,
+  ///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
   styleRoom,
   toggleAccessory,
   updateDecor,
@@ -31,6 +36,10 @@ import { formatLength } from "../../planReader/lengthParsing";
 import type { MaterialSelection, ShutterType, WallLabel } from "../../types/studio.types";
 import { notifyStudioError, notifyStudioSuccess } from "../../utils/studioNotifications";
 import { ChoiceGrid, ColourSwatches, FieldLabel, LengthField, PanelSection, SelectField, ToggleRow } from "./panelControls";
+//////////////////////////////CHANGES STARTED////////////////////////////
+import { FurnitureVariantPicker } from "./FurnitureVariantPicker";
+///////////////////////////////CHAGNES ENDED////////////////////////////////////
+
 
 const SHUTTER_TYPE_LABELS: Record<ShutterType, string> = { standard: "Solid shutters", glass: "Glass shutters", open: "Open (no shutters)" };
 const STEP = 50;
@@ -96,6 +105,9 @@ const ActionButton = ({ label, icon: Icon, onClick, isDanger = false }: { label:
 export const FurnishingsSection = ({ editor, room, organizationId, addToWall, isOpen, onToggle }: FurnishingsSectionProps) => {
   const library = useStudioBrandLibrary(organizationId);
   const [addTab, setAddTab] = useState<"modular" | "decor" | "products">("modular");
+  // "Add new furniture" next to the selected one: the type picked from every modular type (any room).
+  const [newFurnitureType, setNewFurnitureType] = useState("");
+
   const conflicts = useMemo(() => listRoomConflicts(room), [room]);
   const conflictByKey = useMemo(() => new Map(conflicts.map((entry) => [entry.clientKey, entry])), [conflicts]);
   const selection = editor.selection;
@@ -153,6 +165,28 @@ export const FurnishingsSection = ({ editor, room, organizationId, addToWall, is
             }}
           />
         </div>
+        <div className="flex items-center gap-1.5">
+          <select value={newFurnitureType} onChange={(changeEvent) => setNewFurnitureType(changeEvent.target.value)} aria-label="New furniture type"
+            className="min-w-0 flex-1 rounded-md border border-ash-light bg-white px-2 py-1 text-xs text-text-main">
+            <option value="">Add new furniture…</option>
+            {FURNITURE_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {Object.values(FURNITURE_CATALOG).filter((entry) => entry.group === group).map((entry) => <option key={entry.furnitureType} value={entry.furnitureType}>{entry.displayName}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          <button type="button" disabled={!newFurnitureType}
+            //////////////////CHANGES STARTED //////////////////////////
+            title={(!newFurnitureType) ? "Choose a furniture type in the list first" : undefined}
+            /////////////////////////CHGNES ENDED/////////////////////////
+            onClick={() => {
+              applyLayout(addFurniture(room, newFurnitureType, item.placement.wallLabel ?? addToWall), "furniture");
+              setNewFurnitureType("");
+            }}
+            className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40">
+            + Add new
+          </button>
+        </div>
         <p className="text-[11px] text-text-muted">Drag it in 3D to move it along wall {item.placement.wallLabel ?? ""}; it snaps to the wall ends and to the units beside it.</p>
         <div className="grid grid-cols-2 gap-2">
           <LengthField label="Width" valueInMillimetres={item.width} displayUnit={editor.displayUnit} minimum={catalogEntry?.minimumWidth ?? 200} onCommit={(width) => applyLayout(resizeFurniture(room, item.clientKey, { width }), "furniture")} />
@@ -160,6 +194,11 @@ export const FurnishingsSection = ({ editor, room, organizationId, addToWall, is
           <LengthField label="Depth" valueInMillimetres={item.depth} displayUnit={editor.displayUnit} minimum={200} onCommit={(depth) => applyLayout(resizeFurniture(room, item.clientKey, { depth }), "furniture")} />
           <LengthField label="Height from floor" valueInMillimetres={item.heightFromFloor} displayUnit={editor.displayUnit} allowZero onCommit={(heightFromFloor) => applyLayout(resizeFurniture(room, item.clientKey, { heightFromFloor }), "furniture")} />
         </div>
+         {/* //////////////////////////////CHANGES STARTED//////////////////////////// */}
+        {/* Design variations of this unit, with a front-view preview of each (drawn at this unit's size and colour). */}
+        <FurnitureVariantPicker item={item} room={room} onPick={(variantKey) => editor.updateRoom(room.clientKey, (currentRoom) => setFurnitureVariant(currentRoom, item.clientKey, variantKey))} />
+        {/* ///////////////////////////////CHAGNES ENDED//////////////////////////////////// */}
+
         {catalogEntry && catalogEntry.shutterOptions.length > 1 && (
           <SelectField<ShutterType> label="Shutters" value={item.shutterType} options={catalogEntry.shutterOptions.map((shutterType) => ({ value: shutterType, label: SHUTTER_TYPE_LABELS[shutterType] }))} onChange={(shutterType) => editor.updateRoom(room.clientKey, (currentRoom) => updateFurnitureOptions(currentRoom, item.clientKey, { shutterType }))} />
         )}
@@ -315,6 +354,7 @@ export const FurnishingsSection = ({ editor, room, organizationId, addToWall, is
             </button>
           ))}
         </div>
+        {addTab === "modular" && <p className="mb-1 text-[11px] text-text-muted">All modular furniture (any room): e.g. bathroom storage in a toilet, a wardrobe in a study.</p>}
         {addTab === "modular" &&
           FURNITURE_GROUPS.map((group) => (
             <div key={group} className="mb-1.5">

@@ -30,6 +30,9 @@ export const SIDEBAR_LABELS: Record<string, string> = {
   STUDIO: "Studios",
   STUDIOVARIANT: "Studio Variant",
   CLIENTVARIANT: "Client Studio",
+  LABOURENGINE: "Labour Engine",
+  HUB: "Hubs",
+
   PINCODE: `Pincode Master`,
   PINCODEMAPPING: `Pincode and Vendor Mapping`,
   PINCODEPROJECTSASSIGNMENT: "Partner Project Allocation",
@@ -98,6 +101,9 @@ export const SIDEBAR_ICONS: Record<string, string> = {
   STUDIO: "fas fa-file-invoice text-2xl",
   STUDIOVARIANT: "fas fa-file-invoice text-2xl",
   CLIENTVARIANT: "fas fa-file-invoice text-2xl",
+  LABOURENGINE: "fas fa-person-digging text-2xl",
+  HUB: "fas fa-building text-2xl",
+
   PINCODE: `fas fa-map-marker-alt text-2xl`,
   PINCODEMAPPING: `fas fa-map text-2xl`,
   PINCODEPROJECTSASSIGNMENT: "fas fa-diagram-project text-2xl",
